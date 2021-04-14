@@ -27,6 +27,10 @@ class AddsSeveralLdapFields extends Migration
      */
     public function down()
     {
-        //
+        Schema::table('settings', function (Blueprint $table) {
+            $table->dropColumn('ldap_phone_field');
+            $table->dropColumn('ldap_jobtitle');
+            $table->dropColumn('ldap_country');
+        });
     }
 }
