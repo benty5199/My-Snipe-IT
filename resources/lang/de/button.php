@@ -4,7 +4,7 @@ return [
     'actions' 	                => 'Aktionen',
     'add'    	                => 'Hinzufügen',
     'cancel'                    => 'Abbrechen',
-    'checkin_and_delete'  	    => 'Zurücknehmen und Benutzer löschen',
+    'checkin_and_delete'  	    => 'Checkin All / Delete User',
     'delete'  	                => 'Löschen',
     'edit'    	                => 'Bearbeiten',
     'restore' 	                => 'Wiederherstellen',
