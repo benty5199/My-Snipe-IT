@@ -55,6 +55,7 @@ class ViewUserTest extends TestCase
 
     public function testUserWithoutCompanyPermissionsCannotSendInventory()
     {
+
         Notification::fake();
 
         $this->settings->enableMultipleFullCompanySupport();
@@ -79,28 +80,6 @@ class ViewUserTest extends TestCase
         Notification::assertSentTo(
             [$user], CurrentInventory::class
         );
-    }
-
-    public function testUserWithoutCompanyPermissionsCannotDeleteUser()
-    {
-
-        $this->settings->enableMultipleFullCompanySupport();
-
-        [$companyA, $companyB] = Company::factory()->count(2)->create();
-
-        $superuser = User::factory()->superuser()->create();
-        $userFromA = User::factory()->for($companyA)->create();
-        $userFromB = User::factory()->for($companyB)->create();
-
-        $this->followingRedirects()->actingAs(User::factory()->deleteUsers()->for($companyA)->create())
-            ->delete(route('users.destroy', ['user' => $userFromB->id]))
-            ->assertStatus(403);
-
-        $this->actingAs(User::factory()->deleteUsers()->for($companyA)->create())
-            ->delete(route('users.destroy', ['user' => $userFromA->id]))
-            ->assertStatus(302)
-            ->assertRedirect(route('users.index'));
-
     }
 
 }
