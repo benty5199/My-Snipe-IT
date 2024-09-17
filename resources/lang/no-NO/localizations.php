@@ -2,7 +2,7 @@
 
 return [
 
-    'select_language' => 'Velg et språk',
+    'select_language' => 'Select a Language',
     'languages' => [
         'en-US'=> 'Engelsk, USA',
         'en-GB'=> 'Engelsk, Storbritannia',
@@ -12,7 +12,7 @@ return [
         'bg-BG'=> 'Bulgarsk',
         'zh-CN'=> 'Forenklet kinesisk',
         'zh-TW'=> 'Tradisjonell kinesisk',
-        'ca-ES' => 'Catalan',
+        'ca-ES' => 'Katalansk',
         'hr-HR'=> 'Kroatisk',
         'cs-CZ'=> 'Tsjekkisk',
         'da-DK'=> 'Dansk',
@@ -40,7 +40,9 @@ return [
         'ms-MY'=> 'Malayisk',
         'mi-NZ'=> 'Maori',
         'mn-MN'=> 'Mongolsk',
-        'no-NO'=> 'Norsk',
+        //'no-NO'=> 'Norwegian',
+        'nb-NO'=> 'Norwegian Bokmål',
+        //'nn-NO'=> 'Norwegian Nynorsk',
         'fa-IR'=> 'Persisk',
         'pl-PL'=> 'Polsk',
         'pt-PT'=> 'Portugisisk',
@@ -48,8 +50,9 @@ return [
         'ro-RO'=> 'Rumensk',
         'ru-RU'=> 'Russisk',
         'sr-CS' => 'Serbisk (Latin)',
-        'sk-SK'=> 'Slovak',
+        'sk-SK'=> 'Slovakisk',
         'sl-SI'=> 'Slovensk',
+        'so-SO'=> 'Somali',
         'es-ES'=> 'Spansk',
         'es-CO'=> 'Spansk, Colombia',
         'es-MX'=> 'Spansk, Mexico',
@@ -65,7 +68,7 @@ return [
         'zu-ZA'=> 'Zulu',
     ],
 
-    'select_country' => 'Velg et land',
+    'select_country' => 'Select a Country',
     
     'countries' => [
         'AC'=>'Ascension Island',
@@ -132,6 +135,7 @@ return [
         'EC'=>'Ecuador',
         'EE'=>'Estland',
         'EG'=>'Egypt',
+        'GB-ENG'=>'England',
         'ER'=>'Eritrea',
         'ES'=>'Spania',
         'ET'=>'Etiopia',
@@ -230,6 +234,7 @@ return [
         'NG'=>'Nigeria',
         'NI'=>'Nicaragua',
         'NL'=>'Nederland',
+        'GB-NIR' => 'Northern Ireland',
         'NO'=>'Norge',
         'NP'=>'Nepal',
         'NR'=>'Nauru',
@@ -257,7 +262,7 @@ return [
         'RU'=>'Russland',
         'RW'=>'Rwanda',
         'SA'=>'Saudi-Arabia',
-        'UK'=>'Skottland',
+        'GB-SCT'=>'Skottland',
         'SB'=>'Salomonøyene',
         'SC'=>'Seychellene',
         'SS'=>'Sør-Sudan',
@@ -309,6 +314,7 @@ return [
         'VI'=>'Jomfruøyene, (USA)',
         'VN'=>'Vietnam',
         'VU'=>'Vanuatu',
+        'GB-WLS' =>'Wales',
         'WF'=>'Wallis- og Futunaøyene',
         'WS'=>'Samoa',
         'YE'=>'Jemen',

@@ -37,7 +37,7 @@ return [
     'accessory_detached'                => 'Tilbehør ble koblet fra',
     'accessory_error'                   => 'Tilbehøret er allerede i settet',
     'accessory_deleted'                 => 'Slettingen var vellykket',
-    'accessory_none'                    => 'The accessory does not exist',
+    'accessory_none'                    => 'Tilbehøret finnes ikke',
     'checkout_success'                  => 'Utsjekk vellykket',
     'checkout_error'                    => 'Feil ved utsjekk',
     'kit_none'                          => 'Settet eksisterer ikke',
@@ -47,4 +47,5 @@ return [
     'kit_deleted'                       => 'Settet har blitt slettet',
     'kit_model_updated'                 => 'Modellen ble oppdatert',
     'kit_model_detached'                => 'Modellen har blitt frakoblet',
+    'model_already_attached'            => 'Model already attached to kit',
 ];
