@@ -15,13 +15,16 @@ class BulkSuppliersController extends Controller
         $errors = [];
         foreach ($ids as $id) {
             try {
-                DestroySupplierAction::run($id);
+                DestroySupplierAction::run(supplier: $id);
             } catch (ModelStillHasAssets $e) {
                 $errors[] = `{$id} still has assets`;
             } catch (ModelStillHasAssetMaintenances $e) {
                 $errors[] = `{$id} still has asset maintenances`;
             } catch (ModelStillHasLicenses $e) {
                 $errors[] = `{$id} still has licenses`;
+            } catch (\Exception $e) {
+                report($e);
+                $errors[] = 'Something went wrong';
             }
         }
         if (count($errors) > 0) {
