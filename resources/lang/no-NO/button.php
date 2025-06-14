@@ -7,6 +7,7 @@ return [
     'checkin_and_delete'  	    => 'Sjekk inn alle / slett bruker',
     'delete'  	                => 'Slett',
     'edit'    	                => 'Rediger',
+    'clone'    	                => 'Clone',
     'restore' 	                => 'Gjenopprett',
     'remove'                    => 'Fjern',
     'request'                   => 'Forespørsel',
@@ -21,4 +22,13 @@ return [
     'add_maintenance'           => 'Legg til vedlikehold',
     'append'                    => 'Legg til',
     'new'                       => 'Ny',
+    'var' => [
+        'clone'     => 'Clone :item_type',
+        'edit'      => 'Edit :item_type',
+        'delete'    => 'Delete :item_type',
+        'restore'   => 'Restore :item_type',
+        'create'    => 'Create New :item_type',
+        'checkout'  => 'Checkout :item_type',
+        'checkin'   => 'Checkin :item_type',
+    ]
 ];
