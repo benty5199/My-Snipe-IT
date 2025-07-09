@@ -93,7 +93,7 @@ class CheckoutComponentNotification extends Notification
         }
 
         return (new SlackMessage)
-            ->content(':arrow_up: :paperclip: Component Checked Out')
+            ->content(':arrow_up: :package: '.trans('mail.Component_checkout_notification'))
             ->from($botname)
             ->to($channel)
             ->attachment(function ($attachment) use ($item, $note, $admin, $fields) {
@@ -155,7 +155,7 @@ class CheckoutComponentNotification extends Notification
                                 $target->present()->fullName() ?: '',
                                 trans('admin/consumables/general.remaining').': '.$item->numRemaining(),
                             )
-                                ->onClick(route('users.show', $target->id))
+                                ->onClick(route('api.assets.show', $target->id))
                         )
                     )
             );
