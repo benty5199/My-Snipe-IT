@@ -1,6 +1,7 @@
 <?php
 
     return [
+        'select_type'            => 'Selecione o Tipo de Manutenção do Artigo',
         'asset_maintenance_type' => 'Tipo de Manutenção de Artigo',
         'title'                  => 'Título',
         'start_date'             => 'Data de início',
