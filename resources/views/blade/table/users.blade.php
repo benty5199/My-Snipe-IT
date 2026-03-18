@@ -1,5 +1,5 @@
 @props([
-    'route' => null,
+    'route' => route('api.users.index'),
     'name' => 'default',
     'presenter' => \App\Presenters\UserPresenter::dataTableLayout(),
     'fixed_right_number' => 1,
