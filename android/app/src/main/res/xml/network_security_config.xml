@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  网络安全策略：
+  - base-config 放开明文 HTTP：内网自托管服务器通常没有 TLS。
+    安全性由 LoginActivity 保证——公网地址强制 https://，仅 192.168/10/127/localhost
+    等私有/本机地址允许 http://，因此明文通道实际只用于内网。
+  - debug-overrides：仅 debuggable 构建额外信任用户安装的证书，便于自签名 HTTPS 联调；
+    release 构建不受影响，仍只信任系统证书，且不关闭任何证书校验。
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+    <debug-overrides>
+        <trust-anchors>
+            <certificates src="user" />
+            <certificates src="system" />
+        </trust-anchors>
+    </debug-overrides>
+</network-security-config>

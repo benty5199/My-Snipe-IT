@@ -27,7 +27,7 @@
                     @endif
 
                     @if ($asset->model->category)
-                        <x-form.static :label="trans('general.category')">{!! $asset->model->category->present()->formattedNameLink !!}</x-form.static>
+                        <x-form.static :label="trans('general.device_type')">{!! $asset->model->category->present()->formattedNameLink !!}</x-form.static>
                     @endif
 
                     <x-form.static :label="trans('admin/hardware/form.model')">

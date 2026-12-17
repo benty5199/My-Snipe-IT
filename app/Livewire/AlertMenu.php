@@ -4,6 +4,7 @@ namespace App\Livewire;
 
 use App\Helpers\Helper;
 use App\Http\Transformers\LowStockTransformer;
+use App\Services\PendingApprovalService;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
 use Livewire\Attributes\Lazy;
@@ -67,10 +68,16 @@ class AlertMenu extends Component
         // when the admin's webhook config matches.
         $deprecations = Gate::allows('admin') ? Helper::deprecationCheck() : [];
 
+        // 待审批提醒：只统计当前账号有审批权限的流程，点击直达审批中心对应板块
+        $pendingApprovals = PendingApprovalService::sectionsFor(auth()->user());
+        $pendingCount = array_sum(array_column($pendingApprovals, 'count'));
+
         return view('livewire.alert-menu', [
             'alert_items' => $alert_items,
             'deprecations' => $deprecations,
-            'alert_count' => count($alert_items) + count($deprecations),
+            'pending_approvals' => $pendingApprovals,
+            'pending_count' => $pendingCount,
+            'alert_count' => count($alert_items) + count($deprecations) + $pendingCount,
         ]);
     }
 }

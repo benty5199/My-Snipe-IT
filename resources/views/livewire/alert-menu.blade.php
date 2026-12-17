@@ -21,7 +21,7 @@
     </a>
     <ul class="dropdown-menu">
 
-        @if ((count($alert_items) + count($deprecations)) > 0)
+        @if ((count($alert_items) + count($deprecations) + ($pending_count ?? 0)) > 0)
 
             @can('superadmin')
                 @if ($deprecations)
@@ -32,6 +32,29 @@
                     @endforeach
                 @endif
             @endcan
+
+            @if (($pending_count ?? 0) > 0)
+                <li class="header">
+                    待审批申请单（{{ $pending_count }}）
+                </li>
+                <li>
+                    <ul class="menu">
+                        @foreach ($pending_approvals as $section)
+                            <li>
+                                <a href="{{ $section['route'] }}">
+                                    <h2 class="task_menu">
+                                        <i class="fa fa-clipboard-check" aria-hidden="true"></i>
+                                        {{ $section['label'] }}
+                                        <small class="pull-right">
+                                            <span class="label label-warning">{{ $section['count'] }}</span>
+                                        </small>
+                                    </h2>
+                                </a>
+                            </li>
+                        @endforeach
+                    </ul>
+                </li>
+            @endif
 
             @if ($alert_items)
                 <li class="header">

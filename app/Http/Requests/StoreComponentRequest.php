@@ -3,25 +3,50 @@
 namespace App\Http\Requests;
 
 use App\Helpers\Helper;
-use App\Models\Component;
-use Illuminate\Support\Facades\Gate;
+use Illuminate\Contracts\Validation\ValidationRule;
+use Illuminate\Contracts\Validation\Validator;
+use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Http\Exceptions\HttpResponseException;
 
-class StoreComponentRequest extends ImageUploadRequest
+/**
+ * API-2: request body for the extended
+ * POST /api/v1/account/request/component/{component} endpoint
+ * (QUICK_SPEC: {target_asset_id, quantity, notes}).
+ *
+ * Deliberately NOT gated on app.login: this is an existing endpoint that
+ * third-party API consumers already call without the mobile permission.
+ * The target-asset ownership / company checks stay in
+ * CreateCheckoutRequestAction, which throws AuthorizationException for a
+ * target that is missing or not the requester's (mapped to 403 by the
+ * controller). Historical callers that post no target keep working; the
+ * App shows those requests as "需 Web 完成" since they can't be
+ * fulfilled whole-order.
+ *
+ * Only the validation-failure hook is overridden (422 envelope);
+ * authorization is left at the FormRequest default (true) because the
+ * requestable + FMCS checks live in the action.
+ */
+class StoreComponentRequest extends FormRequest
 {
-    public function authorize(): bool
+    /**
+     * @return array<string, ValidationRule|array<mixed>|string>
+     */
+    public function rules(): array
     {
-        return Gate::allows('create', Component::class);
+        return [
+            'target_asset_id' => ['nullable', 'integer'],
+            'quantity' => ['nullable', 'integer', 'min:1'],
+            'notes' => ['nullable', 'string', 'max:1000'],
+        ];
     }
 
-    public function prepareForValidation(): void
+    protected function failedValidation(Validator $validator): void
     {
-        if ($this->filled('purchase_cost') && ! is_float($this->input('purchase_cost')) && preg_match('/^[\d.,]+$/', (string) $this->input('purchase_cost'))) {
-            $this->merge(['purchase_cost' => Helper::ParseCurrency($this->input('purchase_cost'))]);
-        }
-    }
-
-    public function response(array $errors)
-    {
-        return $this->redirector->back()->withInput()->withErrors($errors, $this->errorBag);
+        throw new HttpResponseException(
+            response()->json(
+                Helper::formatStandardApiResponse('error', null, $validator->errors()->all()),
+                422,
+            ),
+        );
     }
 }

@@ -3,6 +3,8 @@
 use App\Actions\Breadcrumbs\BuildAcceptanceBreadcrumbs;
 use App\Http\Controllers\Account;
 use App\Http\Controllers\ActionlogController;
+use App\Http\Controllers\Approvals\ApprovalController;
+use App\Http\Controllers\Auth\ApkController;
 use App\Http\Controllers\Auth\ForgotPasswordController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\ResetPasswordController;
@@ -20,11 +22,13 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DepartmentsController;
 use App\Http\Controllers\DepreciationsController;
 use App\Http\Controllers\GroupsController;
+use App\Http\Controllers\Guest\GuestFormController;
 use App\Http\Controllers\HealthController;
 use App\Http\Controllers\LabelsController;
 use App\Http\Controllers\MaintenanceTypesController;
 use App\Http\Controllers\ManufacturersController;
 use App\Http\Controllers\ModalController;
+use App\Http\Controllers\NavigationSettingsController;
 use App\Http\Controllers\NotesController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\QrCodeController;
@@ -100,6 +104,13 @@ Route::middleware(['web', 'auth', 'authorize:superuser'])->prefix('oauth')->grou
     Route::delete('clients/{client_id}', [\Laravel\Passport\Http\Controllers\ClientController::class, 'destroy'])
         ->name('passport.clients.destroy');
 });
+
+Route::get('apk/{channel}', [ApkController::class, 'download'])
+    ->where('channel', 'internal|external')
+    ->name('apk.download');
+
+Route::get('app-download', [ApkController::class, 'show'])
+    ->name('apk.show');
 
 Route::group(['middleware' => 'auth'], function () {
     /*
@@ -284,6 +295,32 @@ Route::group(['middleware' => 'auth'], function () {
 |
 */
 
+Route::group(['prefix' => 'admin', 'middleware' => ['auth', 'authorize:admin']], function () {
+
+    Route::get('guest-forms', [\App\Http\Controllers\Admin\GuestFormSettingsController::class, 'index'])
+        ->name('settings.guest_forms.index')
+        ->breadcrumbs(fn (Trail $trail) => $trail->parent('settings.index')
+            ->push('访客申请权限管理', route('settings.guest_forms.index')));
+
+    Route::post('guest-forms', [\App\Http\Controllers\Admin\GuestFormSettingsController::class, 'save'])
+        ->name('settings.guest_forms.save');
+
+    Route::post('guest-forms/tokens', [\App\Http\Controllers\Admin\GuestFormSettingsController::class, 'store'])
+        ->name('settings.guest_forms.store');
+
+    Route::post('guest-forms/tokens/{guest_form_token}/revoke', [\App\Http\Controllers\Admin\GuestFormSettingsController::class, 'revoke'])
+        ->name('settings.guest_forms.revoke');
+
+    Route::get('guest-forms/tokens/{guest_form_token}/qr.svg', [\App\Http\Controllers\Admin\GuestFormSettingsController::class, 'qr'])
+        ->name('settings.guest_forms.qr');
+
+    Route::get('guest-forms/tokens/{guest_form_token}/print', [\App\Http\Controllers\Admin\GuestFormSettingsController::class, 'print'])
+        ->name('settings.guest_forms.print');
+
+    Route::delete('guest-forms/tokens/{guest_form_token}', [\App\Http\Controllers\Admin\GuestFormSettingsController::class, 'destroy'])
+        ->name('settings.guest_forms.destroy');
+});
+
 Route::group(['prefix' => 'admin', 'middleware' => ['auth', 'authorize:superuser']], function () {
 
     Route::get('settings', [SettingsController::class, 'getSettings'])
@@ -333,6 +370,14 @@ Route::group(['prefix' => 'admin', 'middleware' => ['auth', 'authorize:superuser
         ->name('settings.integrations.index')
         ->breadcrumbs(fn (Trail $trail) => $trail->parent('settings.index')
             ->push(trans('admin/settings/general.webhook_title'), route('settings.integrations.index')));
+
+    Route::get('navigation', [NavigationSettingsController::class, 'index'])
+        ->name('settings.navigation.index')
+        ->breadcrumbs(fn (Trail $trail) => $trail->parent('settings.index')
+            ->push(trans('admin/settings/general.navigation'), route('settings.navigation.index')));
+
+    Route::post('navigation', [NavigationSettingsController::class, 'update'])
+        ->name('settings.navigation.save');
 
     Route::get('adapters', [SettingsController::class, 'getAdapters'])
         ->name('settings.adapters.index')
@@ -659,6 +704,173 @@ Route::group(['prefix' => 'account', 'middleware' => ['auth']], function () {
 
 Route::group(['middleware' => ['auth']], function () {
     Route::post('notes', [NotesController::class, 'store'])->name('notes.store');
+
+    // ARF: 资产领用/退还表单待办（Web）
+    Route::get('asset-forms/todo', [\App\Http\Controllers\AssetFormsTodoController::class, 'index'])
+        ->name('asset-forms.todo');
+
+    // 审批中心：资产 / 配件 / 耗材 / 组件 四类二级页面
+    Route::get('asset-records', [\App\Http\Controllers\AssetFormRecordsController::class, 'index'])
+        ->name('assets.records')
+        ->breadcrumbs(fn (Trail $trail) => $trail->parent('hardware.index')
+            ->push('资产记录', route('assets.records')));
+
+    Route::get('asset-records/{asset}', [\App\Http\Controllers\AssetFormRecordsController::class, 'asset'])
+        ->name('assets.records.asset')
+        ->breadcrumbs(fn (Trail $trail) => $trail->parent('hardware.index')
+            ->push('资产记录', route('assets.records')));
+
+    // 资产入库：单个入库 / CSV 批量导入 → 入库申请单 → 审批中心审批通过后生成资产
+    Route::get('asset-stockin', [\App\Http\Controllers\Assets\StockInController::class, 'index'])
+        ->name('assets.stockin')
+        ->breadcrumbs(fn (Trail $trail) => $trail->parent('hardware.index')
+            ->push('资产入库', route('assets.stockin')));
+
+    Route::get('asset-stockin/create', [\App\Http\Controllers\Assets\StockInController::class, 'create'])
+        ->name('assets.stockin.create')
+        ->breadcrumbs(fn (Trail $trail) => $trail->parent('assets.stockin')
+            ->push('单个资产入库', route('assets.stockin.create')));
+
+    Route::post('asset-stockin', [\App\Http\Controllers\Assets\StockInController::class, 'store'])
+        ->name('assets.stockin.store');
+
+    Route::get('asset-stockin/import', [\App\Http\Controllers\Assets\StockInController::class, 'importForm'])
+        ->name('assets.stockin.import')
+        ->breadcrumbs(fn (Trail $trail) => $trail->parent('assets.stockin')
+            ->push('批量导入', route('assets.stockin.import')));
+
+    Route::post('asset-stockin/import/preview', [\App\Http\Controllers\Assets\StockInController::class, 'importPreview'])
+        ->name('assets.stockin.import.preview');
+
+    Route::post('asset-stockin/import', [\App\Http\Controllers\Assets\StockInController::class, 'importStore'])
+        ->name('assets.stockin.import.store');
+
+    Route::get('asset-stockin/template', [\App\Http\Controllers\Assets\StockInController::class, 'template'])
+        ->name('assets.stockin.template');
+
+    Route::get('asset-stockin/{asset_stock_in_form}', [\App\Http\Controllers\Assets\StockInController::class, 'show'])
+        ->name('assets.stockin.show')
+        ->breadcrumbs(fn (Trail $trail) => $trail->parent('assets.stockin')
+            ->push('入库单详情'));
+
+    Route::get('asset-stockin/{asset_stock_in_form}/edit', [\App\Http\Controllers\Assets\StockInController::class, 'edit'])
+        ->name('assets.stockin.edit')
+        ->breadcrumbs(fn (Trail $trail) => $trail->parent('assets.stockin')
+            ->push('编辑入库单'));
+
+    Route::put('asset-stockin/{asset_stock_in_form}', [\App\Http\Controllers\Assets\StockInController::class, 'update'])
+        ->name('assets.stockin.update');
+
+    Route::post('asset-stockin/{asset_stock_in_form}/submit', [\App\Http\Controllers\Assets\StockInController::class, 'submit'])
+        ->name('assets.stockin.submit');
+
+    Route::get('asset-report', [\App\Http\Controllers\Assets\PlaceholderController::class, 'report'])
+        ->name('assets.report')
+        ->breadcrumbs(fn (Trail $trail) => $trail->parent('hardware.index')
+            ->push('资产报表', route('assets.report')));
+
+    // 耗材 → 耗材记录（参照资产申领/退还记录）：申请记录有数据，采购/入库为占位页签
+    Route::get('consumable-records', [\App\Http\Controllers\ConsumableFormRecordsController::class, 'index'])
+        ->name('consumables.records')
+        ->breadcrumbs(fn (Trail $trail) => $trail->parent('consumables.index')
+            ->push('耗材记录', route('consumables.records')));
+
+    // 耗材二级目录占位页：入库 / 采购申请 / 报表（后续开发填充）
+    Route::get('consumable-stockin', [\App\Http\Controllers\Consumables\PlaceholderController::class, 'stockin'])
+        ->name('consumables.stockin')
+        ->breadcrumbs(fn (Trail $trail) => $trail->parent('consumables.index')
+            ->push('耗材入库', route('consumables.stockin')));
+
+    Route::get('consumable-purchase', [\App\Http\Controllers\Consumables\PlaceholderController::class, 'purchase'])
+        ->name('consumables.purchase')
+        ->breadcrumbs(fn (Trail $trail) => $trail->parent('consumables.index')
+            ->push('耗材采购申请', route('consumables.purchase')));
+
+    Route::get('consumable-report', [\App\Http\Controllers\Consumables\PlaceholderController::class, 'report'])
+        ->name('consumables.report')
+        ->breadcrumbs(fn (Trail $trail) => $trail->parent('consumables.index')
+            ->push('耗材报表', route('consumables.report')));
+
+    // 配件 → 配件领用记录（参照耗材记录页，数据来自 action_logs）
+    Route::get('accessory-records', [\App\Http\Controllers\AccessoryRecordsController::class, 'index'])
+        ->name('accessories.records')
+        ->breadcrumbs(fn (Trail $trail) => $trail->parent('accessories.index')
+            ->push('配件领用记录', route('accessories.records')));
+
+    // 配件二级目录占位页：配件入库 / 配件采购申请 / 配件设置（后续开发填充）
+    Route::get('accessory-stockin', [\App\Http\Controllers\Accessories\PlaceholderController::class, 'stockin'])
+        ->name('accessories.stockin')
+        ->breadcrumbs(fn (Trail $trail) => $trail->parent('accessories.index')
+            ->push('配件入库', route('accessories.stockin')));
+
+    Route::get('accessory-purchase', [\App\Http\Controllers\Accessories\PlaceholderController::class, 'purchase'])
+        ->name('accessories.purchase')
+        ->breadcrumbs(fn (Trail $trail) => $trail->parent('accessories.index')
+            ->push('配件采购申请', route('accessories.purchase')));
+
+    Route::get('approvals', [ApprovalController::class, 'index'])
+        ->name('approvals.index')
+        ->breadcrumbs(fn (Trail $trail) => $trail->parent('home')
+            ->push('审批', route('approvals.index')));
+
+    Route::get('approvals/assets', [ApprovalController::class, 'assets'])
+        ->name('approvals.assets')
+        ->breadcrumbs(fn (Trail $trail) => $trail->parent('home')
+            ->push('审批', route('approvals.index'))
+            ->push('资产', route('approvals.assets')));
+
+    Route::get('approvals/accessories', [ApprovalController::class, 'accessories'])
+        ->name('approvals.accessories')
+        ->breadcrumbs(fn (Trail $trail) => $trail->parent('home')
+            ->push('审批', route('approvals.index'))
+            ->push('配件', route('approvals.accessories')));
+
+    Route::get('approvals/consumables', [ApprovalController::class, 'consumables'])
+        ->name('approvals.consumables')
+        ->breadcrumbs(fn (Trail $trail) => $trail->parent('home')
+            ->push('审批', route('approvals.index'))
+            ->push('耗材', route('approvals.consumables')));
+
+    Route::get('approvals/components', [ApprovalController::class, 'components'])
+        ->name('approvals.components')
+        ->breadcrumbs(fn (Trail $trail) => $trail->parent('home')
+            ->push('审批', route('approvals.index'))
+            ->push('组件', route('approvals.components')));
+
+    Route::get('approvals/asset-stockins/{asset_stock_in_form}', [ApprovalController::class, 'showStockIn'])
+        ->name('approvals.asset-stockins.show')
+        ->breadcrumbs(fn (Trail $trail) => $trail->parent('approvals.assets')
+            ->push('入库单详情'));
+
+    Route::post('approvals/asset-stockins/{asset_stock_in_form}/{action}', [ApprovalController::class, 'stockInAction'])
+        ->name('approvals.asset-stockins.action');
+
+    Route::get('approvals/request-forms/{asset_request_form}', [ApprovalController::class, 'showRequestForm'])
+        ->name('approvals.request-forms.show')
+        ->breadcrumbs(fn (Trail $trail) => $trail->parent('approvals.assets')
+            ->push('申请单详情'));
+
+    Route::get('approvals/return-forms/{asset_return_form}', [ApprovalController::class, 'showReturnForm'])
+        ->name('approvals.return-forms.show')
+        ->breadcrumbs(fn (Trail $trail) => $trail->parent('approvals.assets')
+            ->push('退还单详情'));
+
+    Route::post('approvals/request-forms/{asset_request_form}/{action}', [ApprovalController::class, 'requestFormAction'])
+        ->where('action', 'view|assign|approve|return|reject')
+        ->name('approvals.request-forms.action');
+
+    Route::post('approvals/return-forms/{asset_return_form}/{action}', [ApprovalController::class, 'returnFormAction'])
+        ->where('action', 'view|approve|return|reject')
+        ->name('approvals.return-forms.action');
+
+    Route::get('approvals/consumable-request-forms/{consumable_request_form}', [ApprovalController::class, 'showConsumableRequestForm'])
+        ->name('approvals.consumable-request-forms.show')
+        ->breadcrumbs(fn (Trail $trail) => $trail->parent('approvals.consumables')
+            ->push('详情'));
+
+    Route::post('approvals/consumable-request-forms/{consumable_request_form}/{action}', [ApprovalController::class, 'consumableRequestFormAction'])
+        ->where('action', 'view|assign|approve|return|reject')
+        ->name('approvals.consumable-request-forms.action');
 });
 
 // Admin queue of open checkout requests across every requestable
@@ -1049,3 +1261,51 @@ Route::middleware(['auth'])->get(
 )->name('home')
     ->breadcrumbs(fn (Trail $trail) => $trail->push('Home', route('home'))
     );
+
+/*
+|--------------------------------------------------------------------------
+| 访客扫码表单（无需登录，凭二维码令牌进入）
+|--------------------------------------------------------------------------
+|
+| 进入表单与提交都经过 guest.form 中间件（验签 + 类型 + 通道开关）；
+| 提交后的进度查询与签字改凭 form_token，不受二维码作废与通道关闭影响。
+|
+*/
+Route::prefix('m')->name('guest.')->middleware(['throttle:30,1'])->group(function (): void {
+    Route::middleware(['guest.form:asset_request'])->group(function (): void {
+        Route::get('/request-form', [GuestFormController::class, 'showRequestForm'])->name('request-form');
+        Route::post('/request-form', [GuestFormController::class, 'submitRequest'])->name('request-form.submit');
+    });
+
+    Route::middleware(['guest.form:asset_return'])->group(function (): void {
+        Route::get('/return-form', [GuestFormController::class, 'showReturnForm'])->name('return-form');
+        Route::post('/return-form', [GuestFormController::class, 'submitReturn'])->name('return-form.submit');
+    });
+
+    Route::middleware(['guest.form:consumable'])->group(function (): void {
+        Route::get('/consumable-request-form', [GuestFormController::class, 'showConsumableRequestForm'])->name('consumable-request-form');
+        Route::post('/consumable-request-form', [GuestFormController::class, 'submitConsumableRequest'])->name('consumable-request-form.submit');
+        Route::get('/consumable-find-record', [GuestFormController::class, 'findConsumableRecord'])->name('consumable-find-record');
+    });
+
+    // 员工查询为通用能力，三类表单共用
+    Route::middleware(['guest.form:asset_request,asset_return,consumable'])->group(function (): void {
+        Route::get('/lookup-user', [GuestFormController::class, 'lookupUser'])->name('lookup-user');
+    });
+
+    Route::middleware(['guest.form:asset_request,asset_return'])->group(function (): void {
+        Route::get('/form-options', [GuestFormController::class, 'formOptions'])->name('form-options');
+        Route::get('/user-assets', [GuestFormController::class, 'userAssets'])->name('user-assets');
+        Route::get('/find-record', [GuestFormController::class, 'findRecord'])->name('find-record');
+    });
+
+    Route::get('/request-form/{id}/status', [GuestFormController::class, 'requestStatus'])->name('request-form.status')->whereNumber('id');
+    Route::post('/request-form/{id}/sign', [GuestFormController::class, 'signRequest'])->name('request-form.sign')->whereNumber('id');
+    Route::post('/request-form/{id}/resubmit', [GuestFormController::class, 'resubmitRequest'])->name('request-form.resubmit')->whereNumber('id');
+    Route::post('/request-form/{id}/clear-signature', [GuestFormController::class, 'clearRequestSignature'])->name('request-form.clear-signature')->whereNumber('id');
+    Route::get('/return-form/{id}/status', [GuestFormController::class, 'returnStatus'])->name('return-form.status')->whereNumber('id');
+    Route::get('/consumable-request-form/{id}/status', [GuestFormController::class, 'consumableRequestStatus'])->name('consumable-request-form.status')->whereNumber('id');
+    Route::post('/consumable-request-form/{id}/sign', [GuestFormController::class, 'signConsumableRequest'])->name('consumable-request-form.sign')->whereNumber('id');
+    Route::post('/consumable-request-form/{id}/resubmit', [GuestFormController::class, 'resubmitConsumableRequest'])->name('consumable-request-form.resubmit')->whereNumber('id');
+    Route::post('/consumable-request-form/{id}/clear-signature', [GuestFormController::class, 'clearConsumableSignature'])->name('consumable-request-form.clear-signature')->whereNumber('id');
+});

@@ -1,0 +1,6 @@
+{
+    "php.executablePath": "C:\\Program Files (x86)\\php-8.5.12-1-Win32-vs17-x64\\php.exe",
+    "php.validate.executablePath": "C:\\Program Files (x86)\\php-8.5.12-1-Win32-vs17-x64\\php.exe",
+    "php.debug.executablePath": "C:\\Program Files (x86)\\php-8.5.12-1-Win32-vs17-x64\\php.exe",
+    "java.configuration.updateBuildConfiguration": "interactive"
+}

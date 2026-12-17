@@ -245,7 +245,8 @@ return [
 
     'attributes' => [
         'serials.*' => '序列号',
-        'asset_tags.*' => '资产标签',
+        'asset_tags.*' => '资产号',
+        'employee_num' => '员工号',
     ],
 
     /*

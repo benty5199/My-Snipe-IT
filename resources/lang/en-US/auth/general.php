@@ -15,5 +15,18 @@ return [
     'google_login' => 'Login with Google Workspace',
     'google_login_failed' => 'Google Login failed, please try again.',
     'invite_password_expires' => 'This password reset link will expire on :expire_date. You can use the manual password reset link to receive a new reset token by clicking here',
+    'android_app_download' => 'Android App',
+    'android_app_download_internal' => 'Download (Internal)',
+    'android_app_download_external' => 'Download (External)',
+
+    'app_download' => 'App Download',
+    'app_download_subtitle' => 'Scan the QR code or click a button below to install the Snipe-IT Android client',
+    'app_download_version' => 'Current version',
+    'app_download_btn' => 'Download APK',
+    'app_download_not_available' => 'Package not available',
+    'app_download_file_size' => 'File size',
+    'app_download_back' => 'Back to Login',
+    'app_download_internal_desc' => 'For internal / LAN networks',
+    'app_download_external_desc' => 'For external / public networks',
 
 ];

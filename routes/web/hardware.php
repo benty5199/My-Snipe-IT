@@ -4,6 +4,7 @@ use App\Http\Controllers\Assets\AssetCheckinController;
 use App\Http\Controllers\Assets\AssetCheckoutController;
 use App\Http\Controllers\Assets\AssetsController;
 use App\Http\Controllers\Assets\BulkAssetsController;
+use App\Http\Controllers\Assets\StockInController;
 use App\Http\Controllers\BulkMaintenancesController;
 use App\Http\Controllers\MaintenancesController;
 use App\Models\Asset;
@@ -75,6 +76,13 @@ Route::group(
         Route::post('{asset}/forcecheckin',
             [AssetCheckinController::class, 'forceCheckin']
         )->name('asset.checkin.force');
+
+        // ARF: 资产领用/退还历史留痕
+        Route::get('{asset}/history', [\App\Http\Controllers\AssetHistoryController::class, 'show'])
+            ->name('hardware.history')
+            ->breadcrumbs(fn (Trail $trail, Asset $asset) => $trail->parent('hardware.show', $asset)
+                ->push('领用/退还历史')
+            );
 
         // Legacy import-history endpoint. The dedicated `/hardware/history`
         // controller + form was folded into the main Livewire importer
@@ -206,10 +214,16 @@ Route::group(
 
     });
 
+// 资产新增统一收敛到「资产入库」审批：原新增资产页（+ 号入口）改为单个资产入库页。
+// 必须注册在 Route::resource 之前，否则会被 hardware/{asset} 抢先匹配。
+Route::get('hardware/create', [StockInController::class, 'create'])
+    ->middleware('auth')
+    ->name('hardware.create');
+
 Route::resource('hardware',
     AssetsController::class,
     ['middleware' => ['auth'],
-    ])->parameters(['hardware' => 'asset'])->withTrashed();
+    ])->parameters(['hardware' => 'asset'])->withTrashed()->except(['create']);
 
 // Asset Maintenances
 //

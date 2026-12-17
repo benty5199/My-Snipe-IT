@@ -1118,6 +1118,17 @@ class User extends SnipeModel implements AuthenticatableContract, AuthorizableCo
     }
 
     /**
+     * 员工号写入时把空串/纯空格归一化为 NULL，
+     * 避免唯一索引将空值误判为重复。
+     */
+    public function setEmployeeNumAttribute(?string $value): void
+    {
+        $this->attributes['employee_num'] = ($value === null || trim($value) === '')
+            ? null
+            : $value;
+    }
+
+    /**
      * Returns the full name attribute
      *
      * @author A. Gianotto <snipe@snipe.net>

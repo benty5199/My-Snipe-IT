@@ -31,6 +31,9 @@ class CheckoutRequest extends Model
         'end_date',
         'notes',
         'state',
+        'target_asset_id',
+        'resolution_note',
+        'resolved_by',
     ];
 
     protected $table = 'checkout_requests';
@@ -59,6 +62,8 @@ class CheckoutRequest extends Model
         'quantity' => 'integer',
         'fulfilled_quantity' => 'integer',
         'state' => CheckoutRequestState::class,
+        'target_asset_id' => 'integer',
+        'resolved_by' => 'integer',
     ];
 
     protected $attributes = [
@@ -215,7 +220,8 @@ class CheckoutRequest extends Model
     protected static function booted(): void
     {
         static::saving(function (self $request): void {
-            if ($request->canceled_at !== null
+            if (
+                $request->canceled_at !== null
                 && $request->state === CheckoutRequestState::Pending
             ) {
                 $request->state = CheckoutRequestState::Canceled;
@@ -299,6 +305,28 @@ class CheckoutRequest extends Model
     public function fulfilledBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'fulfilled_by', 'id');
+    }
+
+    /**
+     * For Component requests, the specific Asset the request targets.
+     * Null for the other requestable types.
+     *
+     * @return BelongsTo<Asset, $this>
+     */
+    public function targetAsset(): BelongsTo
+    {
+        return $this->belongsTo(Asset::class, 'target_asset_id', 'id');
+    }
+
+    /**
+     * The user who resolved this request (approve-and-checkout or
+     * reject-cancel); null while pending.
+     *
+     * @return BelongsTo<User, $this>
+     */
+    public function resolvedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'resolved_by', 'id');
     }
 
     public function checkoutActionlog(): BelongsTo

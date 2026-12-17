@@ -9,6 +9,8 @@ use App\Exceptions\ItemNotRequestable;
 use App\Exceptions\NoActiveCheckoutRequest;
 use App\Helpers\Helper;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\StoreAccessoryRequest;
+use App\Http\Requests\StoreComponentRequest;
 use App\Http\Transformers\CheckoutRequestsTransformer;
 use App\Models\Accessory;
 use App\Models\Asset;
@@ -24,6 +26,7 @@ use App\Notifications\RequestAssetCancelation;
 use App\Notifications\RequestAssetNotification;
 use Exception;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
@@ -58,7 +61,10 @@ class CheckoutRequest extends Controller
 
         $user = auth()->user();
 
-        $query = CheckoutRequestModel::with('user', 'requestedItem')
+        // targetAsset is eager-loaded for the Transformer's per-row
+        // target_asset field (Component requests only) so the page stays
+        // one query instead of one-per-row.
+        $query = CheckoutRequestModel::with('user', 'requestedItem', 'targetAsset')
             ->pending();
 
         if ($request->filled('user_id')) {
@@ -199,9 +205,25 @@ class CheckoutRequest extends Controller
         return $this->cancelRequestFor($consumable);
     }
 
-    public function storeComponent(Component $component): JsonResponse
+    /**
+     * API-1: self-service accessory request, gated on app.login inside
+     * StoreAccessoryRequest. Mirrors storeComponent's payload contract
+     * (quantity + notes); stock is never reserved at request time.
+     */
+    public function storeAccessory(StoreAccessoryRequest $formRequest, Accessory $accessory): JsonResponse
     {
-        return $this->createRequestFor($component);
+        return $this->createRequestFor($accessory, $formRequest);
+    }
+
+    /**
+     * API-2: component request extended with {target_asset_id, quantity,
+     * notes} via StoreComponentRequest. Historical callers that post no
+     * body keep working unchanged (createRequestFor treats a null
+     * FormRequest as "legacy defaults: qty 1, no target, no notes").
+     */
+    public function storeComponent(StoreComponentRequest $formRequest, Component $component): JsonResponse
+    {
+        return $this->createRequestFor($component, $formRequest);
     }
 
     public function destroyComponent(Component $component): JsonResponse
@@ -220,15 +242,31 @@ class CheckoutRequest extends Controller
     }
 
     /**
-     * Shared create-request flow for Consumable + Component + License.
-     * Delegates to CreateCheckoutRequestAction, which owns the uniform
-     * actionlog + notification path across every requestable type
+     * Shared create-request flow for Consumable + Accessory + Component +
+     * License. Delegates to CreateCheckoutRequestAction, which owns the
+     * uniform actionlog + notification path across every requestable type
      * (and gates the Asset-specific requests_counter increment).
+     *
+     * $formRequest carries the App-side {quantity, notes, target_asset_id}
+     * payload (API-1 / API-2). Null = legacy caller (consumable / license
+     * paths never had a body), which keeps the historical behavior: qty 1,
+     * no notes, no target. The success body gained a
+     * payload {request_id, state} — purely additive for legacy consumers.
+     *
+     * @param  Accessory|Component|Consumable|License  $requestable
      */
-    private function createRequestFor($requestable): JsonResponse
+    private function createRequestFor($requestable, ?FormRequest $formRequest = null): JsonResponse
     {
         try {
-            CreateCheckoutRequestAction::run($requestable, auth()->user());
+            $createdRequest = CreateCheckoutRequestAction::run(
+                $requestable,
+                auth()->user(),
+                $formRequest?->input('quantity') !== null ? (int) $formRequest->input('quantity') : 1,
+                null,
+                null,
+                $formRequest?->input('notes'),
+                $formRequest?->input('target_asset_id'),
+            );
         } catch (ItemNotRequestable $e) {
             return response()->json(
                 Helper::formatStandardApiResponse('error', null, trans('admin/hardware/message.requests.error')),
@@ -250,7 +288,10 @@ class CheckoutRequest extends Controller
             return response()->json(Helper::formatStandardApiResponse('error', null, trans('general.something_went_wrong')));
         }
 
-        return response()->json(Helper::formatStandardApiResponse('success', null, trans('admin/hardware/message.requests.success')));
+        return response()->json(Helper::formatStandardApiResponse('success', [
+            'request_id' => (int) $createdRequest->id,
+            'state' => $createdRequest->state->value,
+        ], trans('admin/hardware/message.requests.success')));
     }
 
     /**

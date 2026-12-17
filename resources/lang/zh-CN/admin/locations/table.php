@@ -25,7 +25,7 @@ return [
     'user_name' => '用户名',
     'department' => '部门',
     'location' => '位置',
-    'asset_tag' => '资产标签',
+    'asset_tag' => '资产号',
     'asset_name' => '名称',
     'asset_category' => '类别',
     'asset_manufacturer' => '制造商',

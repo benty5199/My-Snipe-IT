@@ -194,6 +194,12 @@ return [
         'no_available_units' => 'No available units of this model to hand out.',
         'bulk_summary' => 'Fulfilled :fulfilled of :total requests.',
         'bulk_fulfill_notification_intro' => 'The following will apply to each ticked request when fulfilled:',
+        // API-3 / API-4 request-decision endpoint messages
+        'unfulfillable_type' => 'This request type must be fulfilled through the web checkout flow.',
+        'already_processed' => 'This request has already been processed.',
+        'fulfillment_conflict' => 'The request could not be fulfilled; stock, target or state changed. It remains pending.',
+        'fulfilled' => 'Request successfully fulfilled.',
+        'rejected' => 'Request successfully rejected.',
     ],
 
 ];

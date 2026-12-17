@@ -415,7 +415,13 @@ class SettingsController extends Controller
     {
         $setting = Setting::getSettings();
 
-        return view('settings.localization', compact('setting'));
+        // 时区下拉：按区域分组，例如 Asia/Shanghai 归到 Asia
+        $timezones = collect(timezone_identifiers_list())
+            ->groupBy(fn (string $tz): string => str_contains($tz, '/') ? explode('/', $tz)[0] : 'Other')
+            ->map(fn ($items): array => $items->values()->all())
+            ->all();
+
+        return view('settings.localization', compact('setting', 'timezones'));
     }
 
     /**
@@ -440,6 +446,7 @@ class SettingsController extends Controller
         $setting->digit_separator = $request->input('digit_separator');
         $setting->name_display_format = $request->input('name_display_format');
         $setting->week_start = $request->input('week_start', 0);
+        $setting->timezone = $request->input('timezone') ?: null;
 
         if ($setting->save()) {
             return redirect()->route('settings.index')

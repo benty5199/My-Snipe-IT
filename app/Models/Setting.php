@@ -67,12 +67,22 @@ class Setting extends Model
         'google_client_id',
         'google_client_secret',
         'manager_view_enabled',
+        'navigation_visibility',
+        'timezone',
+        'guest_asset_form_enabled',
+        'guest_accessory_form_enabled',
+        'guest_consumable_form_enabled',
+        'guest_component_form_enabled',
     ];
 
     protected $casts = [
         'label2_asset_logo' => 'boolean',
         'require_checkinout_notes' => 'boolean',
         'manager_view_enabled' => 'boolean',
+        'guest_asset_form_enabled' => 'boolean',
+        'guest_accessory_form_enabled' => 'boolean',
+        'guest_consumable_form_enabled' => 'boolean',
+        'guest_component_form_enabled' => 'boolean',
         'block_api_user_agents' => 'boolean',
         'block_blank_api_user_agents' => 'boolean',
         // tinyInteger with no cast was leaking 0 (int) into call sites that
@@ -80,6 +90,7 @@ class Setting extends Model
         // PHP 8 `0 == ''` is false, so checks expecting "disabled" misfired.
         // Normalize on read so every consumer sees a consistent string mode.
         'two_factor_enabled' => 'string',
+        'navigation_visibility' => 'array',
     ];
 
     /**
@@ -162,6 +173,22 @@ class Setting extends Model
         $app = App::getFacadeApplication();
 
         return $app::VERSION;
+    }
+
+    /**
+     * Whether a navigation entry with the given stable key should be shown.
+     *
+     * Reads settings.navigation_visibility (json): a map of stable menu-key
+     * => bool. When the settings column is empty/null every entry defaults to
+     * visible (legacy full display). An explicit `false` for a key hides that
+     * entry. Unknown keys are treated as visible so a key added later never
+     * silently disappears while an admin is mid-config.
+     */
+    public function isNavigationVisible(string $menuKey): bool
+    {
+        $visibility = $this->navigation_visibility ?? [];
+
+        return ($visibility[$menuKey] ?? true) !== false;
     }
 
     /**

@@ -1,0 +1,1 @@
+-dontwarn net.openid.appauth.**

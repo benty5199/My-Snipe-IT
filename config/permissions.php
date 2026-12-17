@@ -496,4 +496,12 @@ return [
 
     ],
 
+    'Mobile (App)' => [
+        [
+            'permission' => 'app.login',
+            'display' => true,
+        ],
+
+    ],
+
 ];

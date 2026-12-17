@@ -62,12 +62,47 @@ abstract class TestCase extends BaseTestCase
 
     // ...existing code...
 
+    /**
+     * 数据库护栏必须在 traits 初始化之前执行。
+     *
+     * LazilyRefreshDatabase 在 setUpTraits() 中执行 migrate:fresh，
+     * 若此时连接的是生产库，会先清空数据再发现环境不对。
+     */
+    protected function setUpTraits()
+    {
+        $this->guardAgainstUnsafeDatabase();
+
+        return parent::setUpTraits();
+    }
+
     private function guardAgainstMissingEnv(): void
     {
         if (! file_exists(realpath(__DIR__.'/../').'/.env.testing')) {
             throw new RuntimeException(
                 '.env.testing file does not exist. Aborting to avoid wiping your local database.'
             );
+        }
+    }
+
+    /**
+     * 只允许在 testing 环境、且数据库名以 _test 结尾时运行测试。
+     *
+     * 容器里 APP_ENV / DB_DATABASE 常被导出为真实环境变量，.env.testing 不会覆盖它们，
+     * 一旦误连生产库，migrate:fresh 会直接清空线上数据。
+     */
+    private function guardAgainstUnsafeDatabase(): void
+    {
+        $environment = $this->app->environment();
+        $database = (string) $this->app['db']->connection()->getDatabaseName();
+
+        if ($environment !== 'testing' || ! str_ends_with($database, '_test')) {
+            throw new RuntimeException(sprintf(
+                'Refusing to run tests: APP_ENV=%s, database=%s. '
+                .'Tests execute migrate:fresh and would destroy data outside a *_test database. '
+                .'Run with APP_ENV=testing and DB_DATABASE=<name>_test.',
+                $environment,
+                $database,
+            ));
         }
     }
 }

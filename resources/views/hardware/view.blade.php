@@ -494,6 +494,9 @@
                         <x-button.clone :item="$asset" :route="route('clone/hardware', $asset->id)"/>
                         <x-button.note :item="$asset" :route="route('clone/hardware', $asset->id)"/>
                         <x-button.audit :item="$asset" :route="route('asset.audit.create', $asset->id)"/>
+                        <a href="{{ route('hardware.history', $asset) }}" class="btn btn-sm btn-primary" data-tooltip="true" title="领用/退还历史">
+                            <i class="fas fa-history" aria-hidden="true"></i>
+                        </a>
                         <x-button.label :item="$asset" :route="route('hardware.bulkedit.show')"/>
                         <x-button.delete :item="$asset"/>
                         <x-button.restore :item="$asset" :route="route('restore/hardware', ['asset' => $asset->id])"/>

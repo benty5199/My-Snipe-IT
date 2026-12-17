@@ -5,7 +5,7 @@ return [
     'undeployable' => '以下资源无法部署并且已经从签出中移除：:asset_tags',
     'does_not_exist' => '资产不存在',
     'does_not_exist_var' => '找不到标签为 :asset_tag 的资产',
-    'no_tag' => '未提供资产标签。',
+    'no_tag' => '未提供资产号。',
     'does_not_exist_or_not_requestable' => '该资产不存在或不可申领。',
     'assoc_users' => '这个资产目前已经签出给某个用户，不能被删除，请检查资产信息，然后再尝试删除。 ',
     'warning_audit_date_mismatch' => '此资产的下一个盘点日期 (:next_audit_date) 早于上一个盘点日期 (:last_audit_date)。请更新下一个盘点日期。',
@@ -194,6 +194,12 @@ return [
         'no_available_units' => 'No available units of this model to hand out.',
         'bulk_summary' => 'Fulfilled :fulfilled of :total requests.',
         'bulk_fulfill_notification_intro' => 'The following will apply to each ticked request when fulfilled:',
+        // API-3 / API-4 request-decision endpoint messages
+        'unfulfillable_type' => '该类型申请需通过 Web 发放流程完成。',
+        'already_processed' => '该申请已被处理。',
+        'fulfillment_conflict' => '申请未能发放：库存、目标或状态已变化。申请保持待处理。',
+        'fulfilled' => '申请发放成功。',
+        'rejected' => '申请已拒绝。',
     ],
 
 ];

@@ -72,31 +72,6 @@ class AssetsController extends Controller
     }
 
     /**
-     * Returns a view that presents a form to create a new asset.
-     *
-     * @author [A. Gianotto] [<snipe@snipe.net>]
-     *
-     * @since [v1.0]
-     *
-     * @internal param int $model_id
-     */
-    public function create(Request $request): View
-    {
-        $this->authorize('create', Asset::class);
-        $view = view('hardware/edit')
-            ->with('statuslabel_list', Helper::statusLabelList())
-            ->with('item', new Asset)
-            ->with('statuslabel_types', Helper::statusTypeList());
-
-        if ($request->filled('model_id')) {
-            $selected_model = AssetModel::find($request->input('model_id'));
-            $view->with('selected_model', $selected_model);
-        }
-
-        return $view;
-    }
-
-    /**
      * Validate and process new asset form data.
      *
      * @author [A. Gianotto] [<snipe@snipe.net>]

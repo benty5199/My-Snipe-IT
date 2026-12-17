@@ -3,10 +3,12 @@
 namespace Tests\Unit\Models;
 
 use App\Models\Accessory;
+use App\Models\Asset;
 use App\Models\CheckoutRequest;
 use App\Models\Component;
 use App\Models\Consumable;
 use App\Models\License;
+use App\Models\User;
 use Tests\TestCase;
 
 class CheckoutRequestTest extends TestCase
@@ -174,5 +176,38 @@ class CheckoutRequestTest extends TestCase
 
         $this->assertStringContainsString(route('licenses.checkout', ['license' => $license->id]), $url);
         $this->assertStringContainsString('request_id='.$checkoutRequest->id, $url);
+    }
+
+    // DAO-1: Component requests carry a target Asset, and resolved
+    // requests record who resolved them and the resolution note.
+    public function test_target_asset_relation_resolves(): void
+    {
+        $targetAsset = Asset::factory()->create();
+        $checkoutRequest = CheckoutRequest::factory()->create([
+            'target_asset_id' => $targetAsset->id,
+        ]);
+
+        $this->assertTrue($checkoutRequest->targetAsset->is($targetAsset));
+    }
+
+    public function test_resolver_and_note_are_mass_assignable(): void
+    {
+        $resolver = User::factory()->create();
+        $checkoutRequest = CheckoutRequest::factory()->create([
+            'resolved_by' => $resolver->id,
+            'resolution_note' => 'Approved and checked out.',
+        ]);
+
+        $this->assertTrue($checkoutRequest->resolvedBy->is($resolver));
+        $this->assertSame('Approved and checked out.', $checkoutRequest->resolution_note);
+        $this->assertSame($resolver->id, $checkoutRequest->resolved_by);
+    }
+
+    public function test_target_and_resolver_default_to_null(): void
+    {
+        $checkoutRequest = CheckoutRequest::factory()->forAsset()->create();
+
+        $this->assertNull($checkoutRequest->target_asset_id);
+        $this->assertNull($checkoutRequest->resolved_by);
     }
 }

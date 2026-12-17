@@ -1,0 +1,111 @@
+@extends('layouts.default')
+
+@section('title')
+    耗材记录
+@stop
+
+@section('content')
+    <div class="row">
+        <div class="col-md-12">
+            <h2>耗材记录</h2>
+            <ul class="nav nav-pills" style="margin-bottom: 15px;">
+                <li class="{{ $tab === 'requests' ? 'active' : '' }}">
+                    <a href="{{ route('consumables.records') }}">申请记录</a>
+                </li>
+                <li class="{{ $tab === 'purchases' ? 'active' : '' }}">
+                    <a href="{{ route('consumables.records', ['tab' => 'purchases']) }}">采购记录</a>
+                </li>
+                <li class="{{ $tab === 'stockins' ? 'active' : '' }}">
+                    <a href="{{ route('consumables.records', ['tab' => 'stockins']) }}">入库记录</a>
+                </li>
+            </ul>
+        </div>
+    </div>
+
+    @if ($tab === 'requests' && $filteredConsumable)
+        <div class="row">
+            <div class="col-md-12">
+                <div class="alert alert-info" style="margin-bottom: 15px;">
+                    当前按耗材筛选：<strong>{{ $filteredConsumable->name }}</strong>
+                    <a href="{{ route('consumables.records') }}" class="alert-link" style="margin-left: 10px;">清除筛选</a>
+                </div>
+            </div>
+        </div>
+    @endif
+
+    <div class="row">
+        <div class="col-md-12">
+            <div class="box box-default">
+                <div class="box-header with-border">
+                    <h3 class="box-title">
+                        @if ($tab === 'purchases')
+                            采购记录
+                        @elseif ($tab === 'stockins')
+                            入库记录
+                        @else
+                            申请记录（{{ $requests->total() }}）
+                        @endif
+                    </h3>
+                </div>
+                <div class="box-body table-responsive no-padding">
+                    @if ($tab === 'requests')
+                        @if ($requests->isEmpty())
+                            <p class="text-muted" style="padding: 15px;">暂无耗材申请记录。</p>
+                        @else
+                            <table class="table table-striped">
+                                <thead>
+                                    <tr>
+                                        <th>申请单编号</th>
+                                        <th>申请人</th>
+                                        <th>部门</th>
+                                        <th>耗材类型</th>
+                                        <th>申请数量</th>
+                                        <th>分配耗材</th>
+                                        <th>状态</th>
+                                        <th>提交时间</th>
+                                        <th style="width: 100px;">操作</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach ($requests as $r)
+                                        <tr>
+                                            <td>{{ $r->form_no ?: '#'.$r->id }} @if(($r->source ?? null) === 'qr')<span class="label label-info" style="font-size:10px">扫码</span>@endif</td>
+                                            <td>
+                                                {{ $r->applicant_name }}
+                                                <br><small class="text-muted">{{ $r->employee_number ?: '-' }}</small>
+                                            </td>
+                                            <td>{{ $r->department ?: '-' }}</td>
+                                            <td>{{ $r->requested_category_name ?: optional($r->requestedCategory)->name ?: '-' }}</td>
+                                            <td>{{ $r->requested_quantity }}</td>
+                                            <td>
+                                                {{ $r->assigned_consumable_name ?: '-' }}
+                                                @if ($r->assigned_quantity)
+                                                    <br><small class="text-muted">× {{ $r->assigned_quantity }}</small>
+                                                @endif
+                                            </td>
+                                            <td><span class="label label-{{ $r->status->color() }}">{{ $r->status->label() }}</span></td>
+                                            <td>{{ optional($r->created_at)->toDateTimeString() }}</td>
+                                            <td>
+                                                <a href="{{ route('approvals.consumable-request-forms.show', [$r, 'return_to' => request()->fullUrl()]) }}"
+                                                   class="btn btn-sm btn-default">查看</a>
+                                            </td>
+                                        </tr>
+                                    @endforeach
+                                </tbody>
+                            </table>
+                        @endif
+                    @else
+                        <p class="text-muted" style="padding: 30px 15px; text-align: center;">
+                            该功能开发中，敬请期待。
+                        </p>
+                    @endif
+                </div>
+                @if ($tab === 'requests' && ! $requests->isEmpty())
+                    <div class="box-footer">
+                        {{ $requests->links() }}
+                    </div>
+                @endif
+            </div>
+        </div>
+    </div>
+@stop

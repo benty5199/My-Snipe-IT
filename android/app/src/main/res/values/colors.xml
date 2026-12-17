@@ -1,0 +1,13 @@
+<resources>
+    <color name="snipe_primary">#2E7D32</color>
+    <color name="snipe_primary_variant">#1B5E20</color>
+    <color name="snipe_on_primary">#FFFFFF</color>
+    <color name="snipe_secondary">#0277BD</color>
+    <color name="snipe_on_secondary">#FFFFFF</color>
+    <color name="snipe_surface">#FFFFFF</color>
+    <color name="snipe_background">#F4F6F4</color>
+    <color name="snipe_on_surface">#1A1C19</color>
+    <color name="snipe_on_surface_variant">#5F665F</color>
+    <color name="snipe_error">#B3261E</color>
+    <color name="snipe_outline">#C6CEC6</color>
+</resources>

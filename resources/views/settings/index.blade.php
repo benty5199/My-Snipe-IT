@@ -127,6 +127,22 @@
           <div class="admin box box-default">
             <div class="box-body text-center">
               <h5>
+                <a href="{{ route('settings.navigation.index') }}" class="settings_button">
+                  <x-icon type="nav-toggle" class="fa-4x"/>
+                  <br><br>
+                  <span class="name">{{ trans('admin/settings/general.navigation') }}</span>
+                  <span class="keywords" aria-hidden="true" style="display:none"> {{ trans('admin/settings/general.keywords.navigation') }}</span>
+                </a>
+              </h5>
+              <p class="index-block">{{ trans('admin/settings/general.navigation_help') }}</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="col-md-4 col-lg-3 col-sm-6 col-xl-1">
+          <div class="admin box box-default">
+            <div class="box-body text-center">
+              <h5>
                 <a href="{{ route('settings.localization.index') }}" class="settings_button">
                   <x-icon type="globe-us" class="fa-4x"/>
                   <br><br>
@@ -136,6 +152,22 @@
               </h5>
               <p class="index-block">{{ trans('admin/settings/general.localization_help') }}</p>
 
+            </div>
+          </div>
+        </div>
+
+
+        <div class="col-md-4 col-lg-3 col-sm-6 col-xl-1">
+          <div class="admin box box-default">
+            <div class="box-body text-center">
+              <h5>
+                <a href="{{ route('settings.guest_forms.index') }}" class="settings_button">
+                  <i class="fas fa-qrcode fa-4x"></i>
+                  <br><br>
+                  <span class="name">访客申请权限管理</span>
+                </a>
+              </h5>
+              <p class="index-block">访客扫码表单的通道开关与二维码管理</p>
             </div>
           </div>
         </div>

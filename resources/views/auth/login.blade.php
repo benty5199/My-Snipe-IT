@@ -110,15 +110,22 @@
                                 </button>
                             @endif
 
-                            @if ($snipeSettings->custom_forgot_pass_url)
-                                <div class="col-md-12 text-right" style="padding-top: 15px;">
-                                    <a href="{{ $snipeSettings->custom_forgot_pass_url  }}" rel="noopener">{{ trans('auth/general.forgot_password')  }}</a>
+                            {{-- 登录按钮下方：左侧「App 下载」统一入口，右侧「忘记密码」 --}}
+                            <div class="row" style="padding-top: 15px;">
+                                <div class="col-xs-6 text-left">
+                                    <a href="{{ route('apk.show') }}">
+                                        <i class="fa-solid fa-mobile-screen-button" aria-hidden="true"></i>
+                                        {{ trans('auth/general.app_download') }}
+                                    </a>
                                 </div>
-                            @elseif (!config('app.require_saml'))
-                                <div class="col-md-12 text-right" style="padding-top: 15px;">
-                                    <a href="{{ route('password.request')  }}">{{ trans('auth/general.forgot_password')  }}</a>
+                                <div class="col-xs-6 text-right">
+                                    @if ($snipeSettings->custom_forgot_pass_url)
+                                        <a href="{{ $snipeSettings->custom_forgot_pass_url  }}" rel="noopener">{{ trans('auth/general.forgot_password')  }}</a>
+                                    @elseif (!config('app.require_saml'))
+                                        <a href="{{ route('password.request')  }}">{{ trans('auth/general.forgot_password')  }}</a>
+                                    @endif
                                 </div>
-                            @endif
+                            </div>
 
                         </div>
 
