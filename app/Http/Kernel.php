@@ -16,6 +16,7 @@ use App\Http\Middleware\IssueFreshApiTokenIfTwoFactorComplete;
 use App\Http\Middleware\LogAuthedUserHeader;
 use App\Http\Middleware\NoSessionStore;
 use App\Http\Middleware\PreventBackHistory;
+use App\Http\Middleware\PureAppUserWebAccess;
 use App\Http\Middleware\RedirectIfAuthenticated;
 use App\Http\Middleware\SecurityHeaders;
 use App\Http\Middleware\SetAPIResponseHeaders;
@@ -81,6 +82,11 @@ class Kernel extends HttpKernel
             CheckColorSettings::class,
             AuthenticateSession::class,
             SubstituteBindings::class,
+            // BIZ-4: block pure App users (app.login, no web business
+            // permission) from business Web pages. OAuth/login/2FA/
+            // account paths are exempt inside the middleware; the api
+            // group (Passport bearer tokens) is untouched.
+            PureAppUserWebAccess::class,
         ],
 
         'api' => [
@@ -119,5 +125,6 @@ class Kernel extends HttpKernel
         'throttle' => ThrottleRequests::class,
         'api-throttle' => SetAPIResponseHeaders::class,
         'health' => null,
+        'guest.form' => \App\Http\Middleware\EnsureGuestFormToken::class,
     ];
 }

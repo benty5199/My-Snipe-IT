@@ -98,15 +98,23 @@ trait Requestable
         );
     }
 
-    public function request($qty = 1, $startDate = null, $endDate = null, $notes = null)
+    /**
+     * Create + persist a pending CheckoutRequest for the given user, or
+     * the current authenticated user when none is supplied. Returns the
+     * saved row so the calling Action can surface the new request id/state
+     * without a re-query (QUICK_SPEC BIZ-1: new request flows need the
+     * created request's id).
+     */
+    public function request($qty = 1, $startDate = null, $endDate = null, $notes = null, $targetAssetId = null, ?User $user = null): CheckoutRequest
     {
-        $this->requests()->save(
+        return $this->requests()->save(
             new CheckoutRequest([
-                'user_id' => auth()->id(),
+                'user_id' => $user?->id ?? auth()->id(),
                 'quantity' => $qty,
                 'start_date' => $startDate,
                 'end_date' => $endDate,
                 'notes' => $notes,
+                'target_asset_id' => $targetAssetId,
                 'state' => CheckoutRequestState::Pending->value,
             ])
         );

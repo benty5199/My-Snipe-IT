@@ -27,6 +27,19 @@
             opacity: 0.4;
         }
     </style>
+
+    {{-- 资产 / 耗材 / 配件列表行内按钮统一缩窄：签出/签入 + 记录 + 克隆/审计/编辑/删除等
+         共用一套紧凑内边距，图标统一为 50% 大小，保证整行比例一致。 --}}
+    <style>
+        .asset-row-actions .btn {
+            padding: 1px 5px;
+            line-height: 1.5;
+        }
+
+        .asset-row-actions .btn i {
+            font-size: 50%;
+        }
+    </style>
 @endpush
 
 @push('js')
@@ -1443,23 +1456,8 @@
 
 
     // Asset table buttons
+    // 资产新增已收敛到「资产入库」审批入口（/asset-stockin），列表不再提供 + 号新增按钮。
     window.assetButtons = () => ({
-        @can('create', \App\Models\Asset::class)
-        btnAdd: {
-            text: '{{ trans('general.create') }}',
-            icon: 'fa fa-plus',
-            event () {
-                window.location.href = '{{ route('hardware.create') }}';
-            },
-            attributes: {
-                title: '{{ trans('general.create') }}',
-                class: 'btn-warning',
-                @if ($snipeSettings->shortcuts_enabled == 1)
-                accesskey: 'n'
-                @endif
-            }
-        },
-        @endcan
 
         @can('update', \App\Models\Asset::class)
         btnAddMaintenance: {
@@ -2499,7 +2497,7 @@
                     case 'deployed':
                         text_color = 'blue';
                         icon_style = 'fa-circle';
-                        text_help = '<label class="label label-default">{{ trans('general.deployed') }}</label>';
+                        text_help = '<label class="label label-default" style="font-size: 50%; padding: 1px 4px;">{{ trans('general.deployed') }}</label>';
                     break;
                     case 'deployable':
                         text_color = 'green';
@@ -2672,6 +2670,12 @@
             }
 
             actions +='</nobr>';
+
+            // 资产 / 耗材 / 配件列表：整行操作按钮套用统一紧凑样式（图标 50%）
+            if (owner_name === 'hardware' || owner_name === 'consumables' || owner_name === 'accessories') {
+                actions = '<span class="asset-row-actions">' + actions + '</span>';
+            }
+
             return actions;
 
         };
@@ -3161,11 +3165,12 @@
             // a checkin action. Segment appended to the URL to match
             // the /{destination}/{id}/checkin/{backto?} route.
             var backto = row.checkin_backto ? '/' + row.checkin_backto : '';
+            var button = '';
 
             // The user is allowed to check items out, AND the item is deployable
             if ((row.available_actions.checkout == true) && (row.user_can_checkout == true) && ((!row.asset_id) && (!row.assigned_to))) {
 
-                    return '<a href="{{ config('app.url') }}/' + destination + '/' + row.id + '/checkout" class="btn btn-sm bg-maroon btn-checkout" data-tooltip="true" title="{{ trans('general.checkout_tooltip') }}">{{ trans('general.checkout') }}</a>';
+                    button = '<a href="{{ config('app.url') }}/' + destination + '/' + row.id + '/checkout" class="btn btn-sm bg-maroon btn-checkout" data-tooltip="true" title="{{ trans('general.checkout_tooltip') }}">{{ trans('general.checkout') }}</a>';
 
             // The user is allowed to check items out, but the item is not able to be checked out
             } else if (((row.user_can_checkout == false)) && (row.available_actions.checkout == true) && (!row.assigned_to)) {
@@ -3173,20 +3178,48 @@
                 // We use slightly different language for assets versus other things, since they are the only
                 // item that has a status label
                 if (destination =='hardware') {
-                    return '<span  data-tooltip="true" title="{{ trans('admin/hardware/general.undeployable_tooltip') }}"><a class="btn btn-sm bg-maroon btn-checkout disabled">{{ trans('general.checkout') }}</a></span>';
+                    button = '<span  data-tooltip="true" title="{{ trans('admin/hardware/general.undeployable_tooltip') }}"><a class="btn btn-sm bg-maroon btn-checkout disabled">{{ trans('general.checkout') }}</a></span>';
                 } else {
-                    return '<span  data-tooltip="true" title="{{ trans('general.undeployable_tooltip') }}"><a class="btn btn-sm bg-maroon btn-checkout disabled">{{ trans('general.checkout') }}</a></span>';
+                    button = '<span  data-tooltip="true" title="{{ trans('general.undeployable_tooltip') }}"><a class="btn btn-sm bg-maroon btn-checkout disabled">{{ trans('general.checkout') }}</a></span>';
                 }
 
             // The user is allowed to check items in
             } else if (row.available_actions.checkin == true)  {
                 if (row.assigned_to) {
-                    return '<a href="{{ config('app.url') }}/' + destination + '/' + row.id + '/checkin' + backto + '" class="btn btn-sm bg-purple btn-checkin" data-tooltip="true" title="{{ trans('general.checkin_tooltip') }}">{{ trans('general.checkin') }}</a>';
+                    button = '<a href="{{ config('app.url') }}/' + destination + '/' + row.id + '/checkin' + backto + '" class="btn btn-sm bg-purple btn-checkin" data-tooltip="true" title="{{ trans('general.checkin_tooltip') }}">{{ trans('general.checkin') }}</a>';
                 } else if (row.assigned_pivot_id) {
-                    return '<a href="{{ config('app.url') }}/' + destination + '/' + row.assigned_pivot_id + '/checkin' + backto + '" class="btn btn-sm bg-purple btn-checkin" data-tooltip="true" title="{{ trans('general.checkin_tooltip') }}">{{ trans('general.checkin') }}</a>';
+                    button = '<a href="{{ config('app.url') }}/' + destination + '/' + row.assigned_pivot_id + '/checkin' + backto + '" class="btn btn-sm bg-purple btn-checkin" data-tooltip="true" title="{{ trans('general.checkin_tooltip') }}">{{ trans('general.checkin') }}</a>';
                 }
 
             }
+
+            // 资产 / 耗材 / 配件列表：在签出/签入按钮后追加「记录」入口
+            // 与其余操作按钮共用 .asset-row-actions 样式，图标尺寸保持一致
+            if (destination === 'hardware') {
+                button += ' <a href="{{ config('app.url') }}/asset-records/' + row.id + '"'
+                    + ' class="btn btn-sm bg-teal"'
+                    + ' data-tooltip="true" title="申请/退还记录">'
+                    + '<i class="fas fa-clipboard-list fa-fw" aria-hidden="true"></i>'
+                    + '<span class="sr-only">记录</span></a>';
+            } else if (destination === 'consumables') {
+                button += ' <a href="{{ config('app.url') }}/consumable-records?tab=requests&consumable_id=' + row.id + '"'
+                    + ' class="btn btn-sm bg-teal"'
+                    + ' data-tooltip="true" title="耗材申请记录">'
+                    + '<i class="fas fa-clipboard-list fa-fw" aria-hidden="true"></i>'
+                    + '<span class="sr-only">记录</span></a>';
+            } else if (destination === 'accessories') {
+                button += ' <a href="{{ config('app.url') }}/accessory-records?accessory_id=' + row.id + '"'
+                    + ' class="btn btn-sm bg-teal"'
+                    + ' data-tooltip="true" title="配件领用记录">'
+                    + '<i class="fas fa-clipboard-list fa-fw" aria-hidden="true"></i>'
+                    + '<span class="sr-only">记录</span></a>';
+            }
+
+            if (destination === 'hardware' || destination === 'consumables' || destination === 'accessories') {
+                button = '<nobr class="asset-row-actions">' + button + '</nobr>';
+            }
+
+            return button;
 
         }
 

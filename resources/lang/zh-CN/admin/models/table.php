@@ -6,7 +6,7 @@ return [
     'created_at' => '创建于',
     'eol' => '生命周期',
     'modelnumber' => '型号编码',
-    'name' => '资产型号名称',
+    'name' => '资产型号',
     'numassets' => '资产',
     'title' => '资产型号',
     'update' => '更新资产型号',

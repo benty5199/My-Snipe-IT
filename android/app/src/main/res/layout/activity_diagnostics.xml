@@ -1,0 +1,251 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:fillViewport="true">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="16dp">
+
+    <TextView
+        android:id="@+id/statusText"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:textSize="16sp" />
+
+    <EditText
+        android:id="@+id/internalBaseUrlEdit"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="16dp"
+        android:hint="Internal Base URL (http:// or https://...)"
+        android:inputType="textUri" />
+
+    <EditText
+        android:id="@+id/internalClientIdEdit"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:hint="Internal OAuth Client ID"
+        android:inputType="text" />
+
+    <EditText
+        android:id="@+id/externalBaseUrlEdit"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="16dp"
+        android:hint="External Base URL (https://...)"
+        android:inputType="textUri" />
+
+    <EditText
+        android:id="@+id/externalClientIdEdit"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:hint="External OAuth Client ID"
+        android:inputType="text" />
+
+    <Button
+        android:id="@+id/saveBaseUrlButton"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:text="Save Profiles" />
+
+    <Button
+        android:id="@+id/switchProfileButton"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:text="Switch Profile" />
+
+    <Button
+        android:id="@+id/loginButton"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:text="Login" />
+
+    <Button
+        android:id="@+id/pingButton"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:text="Ping API" />
+
+    <Button
+        android:id="@+id/pingRequestablesButton"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:text="Ping Requestables" />
+
+    <Button
+        android:id="@+id/pingRequestablesAllButton"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:text="Ping Requestables (All)" />
+
+    <EditText
+        android:id="@+id/accessoryIdEdit"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="16dp"
+        android:hint="Accessory ID (int)"
+        android:inputType="number" />
+
+    <EditText
+        android:id="@+id/requestQuantityEdit"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:hint="Quantity (optional)"
+        android:inputType="number" />
+
+    <EditText
+        android:id="@+id/requestNotesEdit"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:hint="Notes (optional)" />
+
+    <Button
+        android:id="@+id/requestAccessoryButton"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:text="Request Accessory" />
+
+    <EditText
+        android:id="@+id/componentIdEdit"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="16dp"
+        android:hint="Component ID (int)"
+        android:inputType="number" />
+
+    <EditText
+        android:id="@+id/targetAssetIdEdit"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:hint="Target Asset ID (optional)"
+        android:inputType="number" />
+
+    <Button
+        android:id="@+id/requestComponentButton"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:text="Request Component" />
+
+    <EditText
+        android:id="@+id/consumableIdEdit"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="16dp"
+        android:hint="Consumable ID (int)"
+        android:inputType="number" />
+
+    <Button
+        android:id="@+id/requestConsumableButton"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:text="Request Consumable" />
+
+    <EditText
+        android:id="@+id/assetIdEdit"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="16dp"
+        android:hint="Asset ID (int)"
+        android:inputType="number" />
+
+    <Button
+        android:id="@+id/requestAssetButton"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:text="Request Asset" />
+
+    <EditText
+        android:id="@+id/decisionRequestIdEdit"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="16dp"
+        android:hint="Checkout Request ID (int)"
+        android:inputType="number" />
+
+    <EditText
+        android:id="@+id/decisionNoteEdit"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:hint="Fulfill Note (optional)" />
+
+    <EditText
+        android:id="@+id/decisionReasonEdit"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:hint="Reject Reason (required)" />
+
+    <Button
+        android:id="@+id/fulfillButton"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:text="Fulfill Request" />
+
+    <Button
+        android:id="@+id/rejectButton"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:text="Reject Request" />
+
+    <EditText
+        android:id="@+id/listOffsetEdit"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="16dp"
+        android:hint="List offset (default 0)"
+        android:inputType="number" />
+
+    <EditText
+        android:id="@+id/listLimitEdit"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:hint="List limit (default 20)"
+        android:inputType="number" />
+
+    <Button
+        android:id="@+id/listRequestsButton"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:text="List Requests" />
+
+    <Button
+        android:id="@+id/useFirstRequestIdButton"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:text="Use First Pending Request" />
+
+    <Button
+        android:id="@+id/logoutButton"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:text="Logout" />
+
+    </LinearLayout>
+</ScrollView>

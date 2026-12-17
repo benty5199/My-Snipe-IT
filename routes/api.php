@@ -1,5 +1,6 @@
 <?php
 
+use App\Helpers\Helper;
 use App\Http\Controllers\Api;
 use Illuminate\Support\Facades\Route;
 use Laravel\Passport\Client;
@@ -68,6 +69,128 @@ Route::group(['prefix' => 'v1', 'middleware' => ['api', 'api-throttle:api']], fu
         ->name('api.requests.index');
 
     /**
+     * API-3 / API-4: whole-order approve + reject against a single
+     * request id. Route placeholder is snake_case so the implicit
+     * binding feeds the controller's $checkoutRequest param without
+     * colliding with the FormRequest $request. 404 for an unknown id is
+     * answered by ->missing() so these new endpoints honor the QUICK_SPEC
+     * error table (the global Handler would otherwise render a legacy
+     * HTTP-200 envelope for ModelNotFoundException).
+     */
+    Route::post('requests/{checkout_request}/fulfill', [Api\RequestDecisionController::class, 'fulfill'])
+        ->name('api.requests.fulfill')
+        ->missing(fn () => response()->json(
+            Helper::formatStandardApiResponse('error', null, 'Checkout request not found'),
+            404,
+        ));
+    Route::post('requests/{checkout_request}/reject', [Api\RequestDecisionController::class, 'reject'])
+        ->name('api.requests.reject')
+        ->missing(fn () => response()->json(
+            Helper::formatStandardApiResponse('error', null, 'Checkout request not found'),
+            404,
+        ));
+
+    /**
+     * API-8: read-only App capability summary. Admission (app.login OR
+     * a management capability) is enforced inside the controller so the
+     * 403 stays a proper JSON envelope instead of the authorize
+     * middleware's HTML view.
+     */
+    Route::get('mobile/capabilities', [Api\MobileCapabilitiesController::class, 'show'])
+        ->name('api.mobile.capabilities');
+
+    // ARF: 资产领用申请单（表单式）。固定路径必须注册在 {id} 之前。
+    Route::get('asset-request-forms/form-options', [Api\AssetRequestFormController::class, 'formOptions'])
+        ->name('api.asset-request-forms.form-options');
+    Route::get('asset-request-forms/my-profile', [Api\AssetRequestFormController::class, 'myProfile'])
+        ->name('api.asset-request-forms.my-profile');
+    Route::get('asset-request-forms/lookup-user', [Api\AssetRequestFormController::class, 'lookupUser'])
+        ->name('api.asset-request-forms.lookup-user');
+    Route::get('asset-request-forms/pending-count', [Api\AssetRequestFormController::class, 'pendingCount'])
+        ->name('api.asset-request-forms.pending-count');
+    Route::get('asset-request-forms/pending', [Api\AssetRequestFormController::class, 'pending'])
+        ->name('api.asset-request-forms.pending');
+    Route::get('asset-request-forms/assignable-assets', [Api\AssetRequestFormController::class, 'assignableAssetsByModel'])
+        ->name('api.asset-request-forms.assignable-assets-by-model');
+    Route::get('asset-request-forms/assignable-models', [Api\AssetRequestFormController::class, 'assignableModels'])
+        ->name('api.asset-request-forms.assignable-models');
+    Route::get('asset-request-forms', [Api\AssetRequestFormController::class, 'index'])
+        ->name('api.asset-request-forms.index');
+    Route::post('asset-request-forms', [Api\AssetRequestFormController::class, 'store'])
+        ->name('api.asset-request-forms.store');
+    Route::get('asset-request-forms/{asset_request_form}', [Api\AssetRequestFormController::class, 'show'])
+        ->name('api.asset-request-forms.show');
+    Route::patch('asset-request-forms/{asset_request_form}', [Api\AssetRequestFormController::class, 'update'])
+        ->name('api.asset-request-forms.update');
+    Route::post('asset-request-forms/{asset_request_form}/submit', [Api\AssetRequestFormController::class, 'submit'])
+        ->name('api.asset-request-forms.submit');
+    Route::post('asset-request-forms/{asset_request_form}/sign', [Api\AssetRequestFormController::class, 'sign'])
+        ->name('api.asset-request-forms.sign');
+    Route::post('asset-request-forms/{asset_request_form}/review', [Api\AssetRequestFormController::class, 'review'])
+        ->name('api.asset-request-forms.review');
+    Route::get('asset-request-forms/{asset_request_form}/assignable-assets', [Api\AssetRequestFormController::class, 'assignableAssets'])
+        ->name('api.asset-request-forms.assignable-assets');
+
+    // CRF: 耗材申请单（表单式）。固定路径必须注册在 {id} 之前。
+    Route::get('consumable-request-forms/form-options', [Api\ConsumableRequestFormController::class, 'formOptions'])
+        ->name('api.consumable-request-forms.form-options');
+    Route::get('consumable-request-forms/my-profile', [Api\ConsumableRequestFormController::class, 'myProfile'])
+        ->name('api.consumable-request-forms.my-profile');
+    Route::get('consumable-request-forms/lookup-user', [Api\ConsumableRequestFormController::class, 'lookupUser'])
+        ->name('api.consumable-request-forms.lookup-user');
+    Route::get('consumable-request-forms/pending-count', [Api\ConsumableRequestFormController::class, 'pendingCount'])
+        ->name('api.consumable-request-forms.pending-count');
+    Route::get('consumable-request-forms/pending', [Api\ConsumableRequestFormController::class, 'pending'])
+        ->name('api.consumable-request-forms.pending');
+    Route::get('consumable-request-forms', [Api\ConsumableRequestFormController::class, 'index'])
+        ->name('api.consumable-request-forms.index');
+    Route::post('consumable-request-forms', [Api\ConsumableRequestFormController::class, 'store'])
+        ->name('api.consumable-request-forms.store');
+    Route::get('consumable-request-forms/{consumable_request_form}', [Api\ConsumableRequestFormController::class, 'show'])
+        ->name('api.consumable-request-forms.show');
+    Route::patch('consumable-request-forms/{consumable_request_form}', [Api\ConsumableRequestFormController::class, 'update'])
+        ->name('api.consumable-request-forms.update');
+    Route::post('consumable-request-forms/{consumable_request_form}/submit', [Api\ConsumableRequestFormController::class, 'submit'])
+        ->name('api.consumable-request-forms.submit');
+    Route::post('consumable-request-forms/{consumable_request_form}/sign', [Api\ConsumableRequestFormController::class, 'sign'])
+        ->name('api.consumable-request-forms.sign');
+    Route::post('consumable-request-forms/{consumable_request_form}/review', [Api\ConsumableRequestFormController::class, 'review'])
+        ->name('api.consumable-request-forms.review');
+
+    // ARF: 资产退还单（表单式）。固定路径必须注册在 {id} 之前。
+    Route::get('asset-return-forms/returnable-assets', [Api\AssetReturnFormController::class, 'returnableAssets'])
+        ->name('api.asset-return-forms.returnable-assets');
+    Route::get('asset-return-forms/user-assets', [Api\AssetReturnFormController::class, 'userAssets'])
+        ->name('api.asset-return-forms.user-assets');
+    Route::get('asset-return-forms/pending', [Api\AssetReturnFormController::class, 'pending'])
+        ->name('api.asset-return-forms.pending');
+    Route::get('asset-return-forms', [Api\AssetReturnFormController::class, 'index'])
+        ->name('api.asset-return-forms.index');
+    Route::post('asset-return-forms', [Api\AssetReturnFormController::class, 'store'])
+        ->name('api.asset-return-forms.store');
+    Route::get('asset-return-forms/{asset_return_form}', [Api\AssetReturnFormController::class, 'show'])
+        ->name('api.asset-return-forms.show');
+    Route::patch('asset-return-forms/{asset_return_form}', [Api\AssetReturnFormController::class, 'update'])
+        ->name('api.asset-return-forms.update');
+    Route::post('asset-return-forms/{asset_return_form}/submit', [Api\AssetReturnFormController::class, 'submit'])
+        ->name('api.asset-return-forms.submit');
+    Route::post('asset-return-forms/{asset_return_form}/review', [Api\AssetReturnFormController::class, 'review'])
+        ->name('api.asset-return-forms.review');
+
+    Route::post('asset-creation-submissions', [Api\AssetCreationSubmissionsController::class, 'store'])
+        ->name('api.asset-creation-submissions.store');
+
+    Route::get('asset-creation-submissions', [Api\AssetCreationSubmissionsController::class, 'index'])
+        ->name('api.asset-creation-submissions.index');
+
+    Route::post('asset-creation-submissions/{asset_creation_submission}/review', [Api\AssetCreationSubmissionsController::class, 'review'])
+        ->name('api.asset-creation-submissions.review')
+        ->missing(fn () => response()->json(
+            Helper::formatStandardApiResponse('error', null, 'Submission not found'),
+            404,
+        ));
+
+    /**
      * Account routes
      */
     Route::group(['prefix' => 'account'], function () {
@@ -97,6 +220,26 @@ Route::group(['prefix' => 'v1', 'middleware' => ['api', 'api-throttle:api']], fu
             ->name('api.consumables.requests.store');
         Route::post('request/consumable/{consumable}/cancel', [Api\CheckoutRequest::class, 'destroyConsumable'])
             ->name('api.consumables.requests.destroy');
+
+        /**
+         * API-1: self-service accessory request. The app.login gate lives
+         * inside StoreAccessoryRequest (403 JSON envelope, not the
+         * authorize middleware's HTML 403). 404 for an unknown accessory
+         * id is answered by ->missing() per the QUICK_SPEC error table.
+         */
+        Route::post('request/accessory/{accessory}', [Api\CheckoutRequest::class, 'storeAccessory'])
+            ->name('api.accessories.requests.store')
+            ->missing(fn () => response()->json(
+                Helper::formatStandardApiResponse('error', null, 'Accessory not found'),
+                404,
+            ));
+
+        /**
+         * API-2: the existing component request endpoint, now accepting
+         * {target_asset_id, quantity, notes} via StoreComponentRequest.
+         * No app.login middleware and no ->missing() override: historical
+         * third-party callers keep the legacy HTTP semantics untouched.
+         */
         Route::post('request/component/{component}', [Api\CheckoutRequest::class, 'storeComponent'])
             ->name('api.components.requests.store');
         Route::post('request/component/{component}/cancel', [Api\CheckoutRequest::class, 'destroyComponent'])

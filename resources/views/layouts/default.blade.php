@@ -1,4 +1,8 @@
 <!DOCTYPE html>
+{{-- WEB-1: site-wide navigation allowlist (NavigationVisibility). UI-only:
+     entries disappear from the top icons and the sidebar; permissions and
+     direct URL access are unchanged. --}}
+@php $navVisibility = app(\App\Services\NavigationVisibility::class); @endphp
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}" dir="{{ Helper::determineLanguageDirection() }}" data-theme="light">
 <head>
     <meta charset="utf-8">
@@ -124,6 +128,7 @@
 
                             </li>
 
+                            @if ($navVisibility->isVisible('hardware'))
                             @can('index', \App\Models\Asset::class)
                                 <li aria-hidden="true"{!! (request()->is('hardware*') ? ' class="active" aria-current="page"' : '') !!}>
                                     <a href="{{ url('hardware') }}" {{$snipeSettings->shortcuts_enabled == 1 ? "accesskey=1" : ''}} tabindex="-1" data-tooltip="true" data-placement="bottom" data-title="{{ trans('general.assets') }}">
@@ -132,6 +137,8 @@
                                     </a>
                                 </li>
                             @endcan
+                            @endif
+                            @if ($navVisibility->isVisible('licenses'))
                             @can('view', \App\Models\License::class)
                                 <li aria-hidden="true"{!! (request()->is('licenses*') ? ' class="active" aria-current="page"' : '') !!}>
                                     <a href="{{ route('licenses.index') }}" {{$snipeSettings->shortcuts_enabled == 1 ? "accesskey=2" : ''}} tabindex="-1" data-tooltip="true" data-placement="bottom" data-title="{{ trans('general.licenses') }}">
@@ -140,6 +147,8 @@
                                     </a>
                                 </li>
                             @endcan
+                            @endif
+                            @if ($navVisibility->isVisible('accessories'))
                             @can('index', \App\Models\Accessory::class)
                                 <li aria-hidden="true"{!! (request()->is('accessories*') ? ' class="active" aria-current="page"' : '') !!}>
                                     <a href="{{ route('accessories.index') }}" {{$snipeSettings->shortcuts_enabled == 1 ? "accesskey=3" : ''}} tabindex="-1" data-tooltip="true" data-placement="bottom" data-title="{{ trans('general.accessories') }}">
@@ -148,6 +157,8 @@
                                     </a>
                                 </li>
                             @endcan
+                            @endif
+                            @if ($navVisibility->isVisible('consumables'))
                             @can('index', \App\Models\Consumable::class)
                                 <li aria-hidden="true"{!! (request()->is('consumables*') ? ' class="active" aria-current="page"' : '') !!}>
                                     <a href="{{ url('consumables') }}" {{$snipeSettings->shortcuts_enabled == 1 ? "accesskey=4" : ''}} tabindex="-1" data-tooltip="true" data-placement="bottom" data-title="{{ trans('general.consumables') }}">
@@ -156,6 +167,8 @@
                                     </a>
                                 </li>
                             @endcan
+                            @endif
+                            @if ($navVisibility->isVisible('components'))
                             @can('view', \App\Models\Component::class)
                                 <li aria-hidden="true"{!! (request()->is('components*') ? ' class="active" aria-current="page"' : '') !!}>
                                     <a href="{{ route('components.index') }}" {{$snipeSettings->shortcuts_enabled == 1 ? "accesskey=5" : ''}} tabindex="-1" data-tooltip="true" data-placement="bottom" data-title="{{ trans('general.components') }}">
@@ -164,7 +177,9 @@
                                     </a>
                                 </li>
                             @endcan
+                            @endif
 
+                            @if ($navVisibility->isVisible('users'))
                             @can('index', \App\Models\User::class)
                                 <li aria-hidden="true"{!! (request()->is('users*') ? ' class="active" aria-current="page"' : '') !!}>
                                     <a href="{{ route('users.index') }}" {{$snipeSettings->shortcuts_enabled == 1 ? "accesskey=6" : ''}} tabindex="-1" data-tooltip="true" data-placement="bottom" data-title="{{ trans('general.users') }}">
@@ -173,6 +188,7 @@
                                     </a>
                                 </li>
                             @endcan
+                            @endif
 
                             @can('index', \App\Models\Asset::class)
                                 <li>
@@ -386,6 +402,7 @@
                 <section class="sidebar">
                     <!-- sidebar menu: : style can be found in sidebar.less -->
                     <ul class="sidebar-menu" data-widget="tree" {{ \App\Helpers\Helper::determineLanguageDirection() == 'rtl' ? 'style="margin-right:12px' : '' }}>
+                        @if ($navVisibility->isVisible('dashboard'))
                         @can('admin')
                             <li {!! (\request()->route()->getName()=='home' ? ' class="active" aria-current="page"' : '') !!} class="firstnav">
                                 <a href="{{ route('home') }}">
@@ -394,8 +411,10 @@
                                 </a>
                             </li>
                         @endcan
+                        @endif
+                        @if ($navVisibility->isVisible('hardware'))
                         @can('index', \App\Models\Asset::class)
-                                <li class="treeview{{ ((request()->is('statuslabels/*') || request()->is('hardware*')) ? ' active' : '') }}">
+                                <li class="treeview{{ ((request()->is('statuslabels/*') || request()->is('hardware*') || request()->is('asset-records*') || request()->is('asset-stockin*') || request()->is('asset-report*')) ? ' active' : '') }}">
                                 <a href="#">
                                     <x-icon type="assets" class="fa-fw" />
                                     <span>{{ trans('general.assets') }}</span>
@@ -521,6 +540,21 @@
                                             </a>
                                         </li>
                                     @endcan
+                                    <li {!! (request()->is('asset-stockin*') ? ' class="active" aria-current="page"' : '') !!}>
+                                        <a href="{{ route('assets.stockin') }}">
+                                            资产入库
+                                        </a>
+                                    </li>
+                                    <li {!! (request()->is('asset-records*') ? ' class="active" aria-current="page"' : '') !!}>
+                                        <a href="{{ route('assets.records') }}">
+                                            资产记录
+                                        </a>
+                                    </li>
+                                    <li {!! (request()->is('asset-report*') ? ' class="active" aria-current="page"' : '') !!}>
+                                        <a href="{{ route('assets.report') }}">
+                                            资产报表
+                                        </a>
+                                    </li>
                                     @can('audit', \App\Models\Asset::class)
                                         <li id="bulk-audit-sidenav-option" {!! (request()->is('hardware/bulkaudit') ? ' class="active" aria-current="page"' : '') !!}>
                                             <a href="{{ route('assets.bulkaudit') }}">
@@ -532,11 +566,13 @@
                                 </ul>
                                 </li>
                             @endcan
+                            @endif
                             {{-- Dedicated Maintenances section. Treeview parent
                                  so "list all" and Maintenance Types share one
                                  visual home. The @if guard OR's the two
                                  governing permissions so a user with either
                                  can see the parent. --}}
+                            @if ($navVisibility->isVisible('maintenances'))
                             @if (Gate::allows('view', \App\Models\Asset::class) || Gate::allows('index', \App\Models\MaintenanceType::class))
                                 <li class="treeview{{ (request()->is('maintenances*') || request()->is('maintenance-types*')) ? ' active' : '' }}">
                                     <a href="#">
@@ -564,8 +600,59 @@
                                 </ul>
                                 </li>
                             @endif
+                            @endif
 
+                            {{-- 审批中心：资产 / 配件 / 耗材 / 组件 --}}
+                            @if ($navVisibility->isVisible('approvals'))
+                            @if (Gate::allows('create', \App\Models\Asset::class)
+                                || Gate::allows('create', \App\Models\Accessory::class)
+                                || Gate::allows('create', \App\Models\Consumable::class)
+                                || Gate::allows('create', \App\Models\Component::class))
+                                <li class="treeview{{ request()->is('approvals*') ? ' active' : '' }}">
+                                    <a href="#">
+                                        <x-icon type="checkmark" class="fa-fw"/>
+                                        <span>审批</span>
+                                        <x-icon type="angle-left" class="pull-right fa-fw"/>
+                                    </a>
+                                    <ul class="treeview-menu">
+                                        @can('create', \App\Models\Asset::class)
+                                            <li{!! request()->is('approvals/assets') ? ' class="active" aria-current="page"' : '' !!}>
+                                                <a href="{{ route('approvals.assets') }}">
+                                                    <x-icon type="circle" class="text-grey fa-fw"/>
+                                                    资产
+                                                </a>
+                                            </li>
+                                        @endcan
+                                        @can('create', \App\Models\Accessory::class)
+                                            <li{!! request()->is('approvals/accessories') ? ' class="active" aria-current="page"' : '' !!}>
+                                                <a href="{{ route('approvals.accessories') }}">
+                                                    <x-icon type="circle" class="text-grey fa-fw"/>
+                                                    配件
+                                                </a>
+                                            </li>
+                                        @endcan
+                                        @can('create', \App\Models\Consumable::class)
+                                            <li{!! request()->is('approvals/consumables') ? ' class="active" aria-current="page"' : '' !!}>
+                                                <a href="{{ route('approvals.consumables') }}">
+                                                    <x-icon type="circle" class="text-grey fa-fw"/>
+                                                    耗材
+                                                </a>
+                                            </li>
+                                        @endcan
+                                        @can('create', \App\Models\Component::class)
+                                            <li{!! request()->is('approvals/components') ? ' class="active" aria-current="page"' : '' !!}>
+                                                <a href="{{ route('approvals.components') }}">
+                                                    <x-icon type="circle" class="text-grey fa-fw"/>
+                                                    组件
+                                                </a>
+                                            </li>
+                                        @endcan
+                                    </ul>
+                                </li>
+                            @endif
+                            @endif
 
+                        @if ($navVisibility->isVisible('licenses'))
                         @can('view', \App\Models\License::class)
                             <li{!! (request()->is('licenses*') ? ' class="active" aria-current="page"' : '') !!}>
                                 <a href="{{ route('licenses.index') }}">
@@ -574,22 +661,61 @@
                                 </a>
                             </li>
                         @endcan
+                        @endif
+                        @if ($navVisibility->isVisible('accessories'))
                         @can('index', \App\Models\Accessory::class)
-                            <li id="accessories-sidenav-option"{!! (request()->is('accessories*') ? ' class="active" aria-current="page"' : '') !!}>
-                                <a href="{{ route('accessories.index') }}">
+                            <li class="treeview{{ ((request()->is('accessories*') || request()->is('accessory-records*') || request()->is('accessory-stockin*') || request()->is('accessory-purchase*')) ? ' active' : '') }}">
+                                <a href="#">
                                     <x-icon type="accessories" class="fa-fw" />
                                     <span>{{ trans('general.accessories') }}</span>
+                                    <x-icon type="angle-left" class="pull-right fa-fw"/>
                                 </a>
+                                <ul class="treeview-menu">
+                                    <li{!! (request()->is('accessories') ? ' class="active" aria-current="page"' : '') !!}>
+                                        <a href="{{ url('accessories') }}">备件库存列表</a>
+                                    </li>
+                                    <li{!! (request()->is('accessory-stockin*') ? ' class="active" aria-current="page"' : '') !!}>
+                                        <a href="{{ route('accessories.stockin') }}">配件入库</a>
+                                    </li>
+                                    <li{!! (request()->is('accessory-purchase*') ? ' class="active" aria-current="page"' : '') !!}>
+                                        <a href="{{ route('accessories.purchase') }}">配件采购申请</a>
+                                    </li>
+                                    <li{!! (request()->is('accessory-records*') ? ' class="active" aria-current="page"' : '') !!}>
+                                        <a href="{{ route('accessories.records') }}">配件领用记录</a>
+                                    </li>
+                                </ul>
                             </li>
                         @endcan
+                        @endif
+                        @if ($navVisibility->isVisible('consumables'))
                         @can('view', \App\Models\Consumable::class)
-                            <li id="consumables-sidenav-option"{!! (request()->is('consumables*') ? ' class="active" aria-current="page"' : '') !!}>
-                                <a href="{{ url('consumables') }}">
+                            <li class="treeview{{ ((request()->is('consumables*') || request()->is('consumable-records*') || request()->is('consumable-stockin*') || request()->is('consumable-purchase*') || request()->is('consumable-report*')) ? ' active' : '') }}">
+                                <a href="#">
                                     <x-icon type="consumables" class="fa-fw" />
                                     <span>{{ trans('general.consumables') }}</span>
+                                    <x-icon type="angle-left" class="pull-right fa-fw"/>
                                 </a>
+                                <ul class="treeview-menu">
+                                    <li{!! (request()->is('consumables') ? ' class="active" aria-current="page"' : '') !!}>
+                                        <a href="{{ url('consumables') }}">耗材库存列表</a>
+                                    </li>
+                                    <li{!! (request()->is('consumable-stockin*') ? ' class="active" aria-current="page"' : '') !!}>
+                                        <a href="{{ route('consumables.stockin') }}">耗材入库</a>
+                                    </li>
+                                    <li{!! (request()->is('consumable-purchase*') ? ' class="active" aria-current="page"' : '') !!}>
+                                        <a href="{{ route('consumables.purchase') }}">耗材采购申请</a>
+                                    </li>
+                                    <li{!! (request()->is('consumable-records*') ? ' class="active" aria-current="page"' : '') !!}>
+                                        <a href="{{ route('consumables.records') }}">耗材记录</a>
+                                    </li>
+                                    <li{!! (request()->is('consumable-report*') ? ' class="active" aria-current="page"' : '') !!}>
+                                        <a href="{{ route('consumables.report') }}">耗材报表</a>
+                                    </li>
+                                </ul>
                             </li>
                         @endcan
+                        @endif
+                        @if ($navVisibility->isVisible('components'))
                         @can('view', \App\Models\Component::class)
                             <li id="components-sidenav-option"{!! (request()->is('components*') ? ' class="active" aria-current="page"' : '') !!}>
                                 <a href="{{ route('components.index') }}">
@@ -598,6 +724,8 @@
                                 </a>
                             </li>
                         @endcan
+                        @endif
+                        @if ($navVisibility->isVisible('kits'))
                         @can('view', \App\Models\PredefinedKit::class)
                             <li id="kits-sidenav-option"{!! (request()->is('kits') ? ' class="active" aria-current="page"' : '') !!}>
                                 <a href="{{ route('kits.index') }}">
@@ -606,7 +734,9 @@
                                 </a>
                             </li>
                         @endcan
+                        @endif
 
+                        @if ($navVisibility->isVisible('users'))
                         @can('view', \App\Models\User::class)
                                 <li class="treeview{{ (request()->is('users*') ? ' active' : '') }}" id="users-sidenav-option">
                                     <a href="#" {{$snipeSettings->shortcuts_enabled == 1 ? "accesskey=6" : ''}}>
@@ -655,6 +785,8 @@
                                     </ul>
                                 </li>
                         @endcan
+                        @endif
+                            @if ($navVisibility->isVisible('calendar'))
                             @can('canViewUsersAndCheckoutables')
                                 <li{!! (request()->routeIs('calendar.index') ? ' class="active" aria-current="page"' : '') !!}>
                                     <a href="{{ route('calendar.index') }}">
@@ -663,6 +795,8 @@
                                     </a>
                                 </li>
                             @endcan
+                            @endif
+                        @if ($navVisibility->isVisible('import'))
                         @can('import')
                             <li id="import-sidenav-option"{!! (request()->is('import*') ? ' class="active" aria-current="page"' : '') !!}>
                                 <a href="{{ route('imports.index') }}">
@@ -671,7 +805,9 @@
                                 </a>
                             </li>
                         @endcan
+                        @endif
 
+                        @if ($navVisibility->isVisible('settings'))
                         @can('backend.interact')
                             <li id="settings-sidenav-option" class="treeview {!! (request()->is(App\Helpers\Helper::SettingUrls()) ? ' active' : '') !!}">
                                 <a href="#" id="settings">
@@ -763,7 +899,9 @@
                                 </ul>
                             </li>
                         @endcan
+                        @endif
 
+                        @if ($navVisibility->isVisible('reports'))
                         @can('reports.view')
                             <li class="treeview{{ (request()->is('reports*') ? ' active' : '') }}">
 
@@ -831,6 +969,8 @@
                                 </ul>
                             </li>
                         @endcan
+                        @endif
+                            @if ($navVisibility->isVisible('pending_requests'))
                             @can('canCheckoutAtLeastOneItemType')
                                 <li{!! (request()->is('requests.index') ? ' class="active" aria-current="page"' : '') !!}>
                                     <a href="{{ route('requests.index') }}">
@@ -839,7 +979,9 @@
                                     </a>
                                 </li>
                             @endcan
+                            @endif
 
+                        @if ($navVisibility->isVisible('requestable'))
                         @can('viewRequestable', \App\Models\Asset::class)
                             <li{!! (request()->is('account/requestable') ? ' class="active" aria-current="page"' : '') !!}>
                                 <a href="{{ route('account.requestable') }}">
@@ -848,6 +990,7 @@
                                 </a>
                             </li>
                         @endcan
+                        @endif
 
 
                     </ul>

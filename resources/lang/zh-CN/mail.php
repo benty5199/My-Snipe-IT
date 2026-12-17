@@ -45,7 +45,7 @@ return [
     'asset' => '资产',
     'asset_name' => '资产名称',
     'asset_requested' => '已申请资产',
-    'asset_tag' => '资产标签',
+    'asset_tag' => '资产号',
     'assets_warrantee_alert' => '有 :count 项资产将在未来 :threshold 天内保修到期或达到使用年限。|有 :count 项资产将在未来 :threshold 天内保修到期或达到使用年限。',
     'assigned_to' => '已分配给',
     'assigned_to_assets' => 'Assignments to Assets',

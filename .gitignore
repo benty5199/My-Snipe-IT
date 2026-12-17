@@ -92,3 +92,15 @@ storage/ldap_client_tls.key
 /.zed
 boost.json
 opencode.json
+
+/.remote/
+
+# 本地临时诊断/运维脚本（一次性，不入库）
+/chk_oauth.sh
+/create_oauth.sh
+/diag_app.sh
+/map_bad.php
+
+# 本地部署脚本（含内网 NAS 地址，Public 仓库不入库）
+/remote-run.ps1
+/sync-to-nas.ps1

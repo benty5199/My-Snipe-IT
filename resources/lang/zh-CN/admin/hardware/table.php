@@ -2,7 +2,7 @@
 
 return [
 
-    'asset_tag' => '资产标签',
+    'asset_tag' => '资产号',
     'asset_model' => '型号',
     'assigned_to' => '已分配给',
     'book_value' => '当前值',

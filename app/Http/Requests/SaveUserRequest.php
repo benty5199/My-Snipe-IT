@@ -7,6 +7,7 @@ use App\Models\Setting;
 use App\Models\User;
 use App\Rules\UserCannotSwitchCompaniesIfItemsAssigned;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
 
 class SaveUserRequest extends FormRequest
@@ -40,6 +41,15 @@ class SaveUserRequest extends FormRequest
             'company_ids' => 'nullable|array',
             'company_ids.*' => 'integer|exists:companies,id',
             'location_id' => 'nullable|integer|exists:locations,id|fmcs_location',
+            // 员工号唯一：编辑时排除自身，空值（NULL/空串）不参与唯一性校验。
+            'employee_num' => [
+                'nullable',
+                'string',
+                'max:50',
+                Rule::unique('users', 'employee_num')
+                    ->ignore($this->route('user'))
+                    ->where(fn ($query) => $query->whereNotNull('employee_num')->whereRaw("TRIM(employee_num) <> ''")),
+            ],
         ];
 
         switch ($this->method()) {

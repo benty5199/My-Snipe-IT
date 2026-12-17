@@ -4,7 +4,7 @@
     :action="route('api.models.store')"
     submitToSelect2
 >
-    <x-form.row name="name" :label="trans('general.name')" id="modal-name" required />
+    <x-form.row name="name" :label="trans('admin/models/table.name')" id="modal-name" required />
 
     <x-input.category-select
         name="category_id"

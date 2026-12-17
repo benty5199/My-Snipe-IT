@@ -114,6 +114,32 @@
                                 </x-slot:input>
                             </x-form.row>
 
+                            <!-- Timezone -->
+                            <x-form.row
+                                name="timezone"
+                                :label="trans('admin/settings/general.timezone')"
+                            >
+                                <x-slot:input>
+                                    <x-input.select
+                                        name="timezone"
+                                        :options="[]"
+                                        :selected="old('timezone', $setting->timezone ?: config('app.timezone'))"
+                                        style="width: 100%"
+                                        aria-label="timezone"
+                                    >
+                                        @foreach ($timezones as $region => $zoneList)
+                                            <optgroup label="{{ $region }}">
+                                                @foreach ($zoneList as $zone)
+                                                    <option value="{{ $zone }}" @selected(old('timezone', $setting->timezone ?: config('app.timezone')) === $zone)>{{ $zone }}</option>
+                                                @endforeach
+                                            </optgroup>
+                                        @endforeach
+                                    </x-input.select>
+                                    <p class="help-block">{{ trans('admin/settings/general.timezone_help') }}</p>
+                                    <x-form.error name="timezone" />
+                                </x-slot:input>
+                            </x-form.row>
+
                             <!-- Currency + digit separator -->
                             <x-form.row
                                 name="default_currency"

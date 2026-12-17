@@ -2,7 +2,7 @@
 <phpunit xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
          backupGlobals="false"
          backupStaticProperties="false"
-         bootstrap="bootstrap/autoload.php"
+         bootstrap="tests/bootstrap.php"
          cacheDirectory=".phpunit.cache"
          colors="true"
          processIsolation="false"
@@ -18,7 +18,10 @@
     </testsuite>
   </testsuites>
   <php>
-    <env name="APP_ENV" value="testing"/>
+    <!-- force="true"：容器/CI 里常把 APP_ENV、DB_DATABASE 作为真实环境变量导出，
+         不加 force 时 .env.testing 不会覆盖它们，测试会连上生产库并被 migrate:fresh 清空。 -->
+    <env name="APP_ENV" value="testing" force="true"/>
+    <env name="DB_DATABASE" value="snipeit_test" force="true"/>
     <env name="BCRYPT_ROUNDS" value="4"/>
     <env name="CACHE_DRIVER" value="array"/>
     <env name="MAIL_FROM_ADDR" value="app@example.com"/>

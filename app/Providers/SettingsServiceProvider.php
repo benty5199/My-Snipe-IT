@@ -26,6 +26,12 @@ class SettingsServiceProvider extends ServiceProvider
      */
     public function boot()
     {
+        // 时区：优先使用「更新本地化设置」中配置的时区，未配置则沿用 .env 的 APP_TIMEZONE
+        $settingTimezone = Setting::getSettings()?->timezone;
+        if (! empty($settingTimezone)) {
+            config(['app.timezone' => $settingTimezone]);
+            date_default_timezone_set($settingTimezone);
+        }
 
         // Share common setting variables with all views.
         view()->composer('*', function ($view) {

@@ -385,5 +385,17 @@ class AuthServiceProvider extends ServiceProvider
             return $user->canEditProfile();
         });
 
+        // -----------------------------------------
+        // Mobile (App)
+        // -----------------------------------------
+        // BIZ-4: the Android client's entry permission. Purely additive:
+        // no existing route or policy checks this ability, so existing
+        // third-party bearer tokens are unaffected; the new App API
+        // endpoints (QUICK_SPEC API1/API2/API5/API8) gate on it via
+        // `authorize:app.login` / @can like every other permission.
+        Gate::define('app.login', function ($user) {
+            return $user->hasAccess('app.login');
+        });
+
     }
 }

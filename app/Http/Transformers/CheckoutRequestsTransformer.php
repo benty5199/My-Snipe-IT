@@ -91,8 +91,36 @@ class CheckoutRequestsTransformer
                 'deleted' => (bool) $requester->trashed(),
             ] : null,
             'requestable' => $item ? self::transformRequestable($item, $request) : null,
+            // Component requests carry the requester's target asset (the
+            // held unit the component is destined for). App clients branch
+            // on this key to decide "approve whole-order" vs "需 Web 完成"
+            // for legacy no-target rows. Only a safe {id,name,asset_tag,url}
+            // subset is exposed — never the full asset row.
+            'target_asset' => self::transformTargetAsset($request),
             'pending_requesters' => self::pendingRequestersFor($request, $requesterMap),
             'available_actions' => self::availableActions($item),
+        ];
+    }
+
+    /**
+     * Target asset for Component requests. Only emitted when the row
+     * actually carries one (new App-created rows); legacy rows and every
+     * non-component shape emit null.
+     *
+     * @return ?array{id: int, name: string, asset_tag: string, url: string}
+     */
+    private static function transformTargetAsset(CheckoutRequest $request): ?array
+    {
+        $targetAsset = $request->targetAsset;
+        if (! $targetAsset) {
+            return null;
+        }
+
+        return [
+            'id' => (int) $targetAsset->id,
+            'name' => e($targetAsset->display_name),
+            'asset_tag' => e($targetAsset->asset_tag),
+            'url' => $targetAsset->present()->viewUrl(),
         ];
     }
 

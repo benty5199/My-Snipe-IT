@@ -3,77 +3,68 @@
 namespace App\Http\Requests;
 
 use App\Helpers\Helper;
-use App\Models\Accessory;
-use App\Models\Category;
 use Illuminate\Contracts\Validation\ValidationRule;
+use Illuminate\Contracts\Validation\Validator;
+use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Http\Exceptions\HttpResponseException;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Gate;
 
-class StoreAccessoryRequest extends ImageUploadRequest
+/**
+ * API-1: request body for POST /api/v1/account/request/accessory/{accessory}
+ * (QUICK_SPEC: {quantity, notes}, gated on app.login).
+ *
+ * The new App endpoints return real HTTP status codes (QUICK_SPEC 错误码表)
+ * instead of Snipe-IT's legacy HTTP-200 error envelope, so both failure
+ * hooks are overridden: failedValidation answers 422 and
+ * failedAuthorization answers 403, each wrapped in the standard
+ * status/messages/payload envelope the App compat layer expects.
+ */
+class StoreAccessoryRequest extends FormRequest
 {
     /**
-     * Determine if the user is authorized to make this request.
+     * Admit only callers holding the mobile app entry permission.
+     * BIZ-4 defined the app.login gate; this is the first request-submit
+     * endpoint wired to it.
      */
     public function authorize(): bool
     {
-        return Gate::allows('create', Accessory::class);
-    }
-
-    public function prepareForValidation(): void
-    {
-        parent::prepareForValidation();
-
-        if ($this->filled('purchase_cost') && ! is_float($this->input('purchase_cost')) && preg_match('/^[\d.,]+$/', (string) $this->input('purchase_cost'))) {
-            $this->merge(['purchase_cost' => Helper::ParseCurrency($this->input('purchase_cost'))]);
-        }
-
-        // Scalar-guard: Category::find() on an array/object arg returns
-        // a Collection (whereIn semantics) which does not expose
-        // ->category_type and blows up. Non-scalar inputs land the row
-        // in the standard validator with the model's category_id rule
-        // (integer|exists), which cleanly rejects with 422.
-        if ($this->category_id && is_scalar($this->category_id)) {
-            if ($category = Category::find($this->category_id)) {
-                $this->merge([
-                    'category_type' => $category->category_type ?? null,
-                ]);
-            }
-        }
+        return Gate::allows('app.login');
     }
 
     /**
-     * Get the validation rules that apply to the request.
-     *
      * @return array<string, ValidationRule|array<mixed>|string>
      */
     public function rules(): array
     {
-        // FK type rules live at the FormRequest layer so a malformed
-        // payload (array/object where an int is expected) trips a
-        // clean 422 before the controller reaches DB write. The
-        // model's own $rules cover the ->save() path (factories,
-        // seeders) but don't intercept the HTTP boundary.
-        return array_merge(
-            [
-                'category_type' => 'in:accessory',
-                'category_id' => 'integer|nullable',
-                'company_id' => 'integer|nullable',
-                'manufacturer_id' => 'integer|nullable',
-                'location_id' => 'integer|nullable',
-                'default_supplier_id' => 'integer|nullable',
-            ],
-            parent::rules(),
+        return [
+            // Quantity is a request-time intent only — stock is judged at
+            // approval, never reserved here (QUICK_SPEC API1).
+            'quantity' => ['nullable', 'integer', 'min:1'],
+            'notes' => ['nullable', 'string', 'max:1000'],
+        ];
+    }
+
+    protected function failedValidation(Validator $validator): void
+    {
+        throw new HttpResponseException(
+            response()->json(
+                Helper::formatStandardApiResponse('error', null, $validator->errors()->all()),
+                422,
+            ),
         );
     }
 
-    public function messages(): array
+    protected function failedAuthorization(): void
     {
-        $messages = ['category_type.in' => trans('admin/accessories/message.invalid_category_type')];
-
-        return $messages;
+        throw new HttpResponseException($this->forbiddenResponse());
     }
 
-    public function response(array $errors)
+    private function forbiddenResponse(): JsonResponse
     {
-        return $this->redirector->back()->withInput()->withErrors($errors, $this->errorBag);
+        return response()->json(
+            Helper::formatStandardApiResponse('error', null, trans('general.insufficient_permissions')),
+            403,
+        );
     }
 }

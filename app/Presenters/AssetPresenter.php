@@ -107,7 +107,7 @@ class AssetPresenter extends Presenter
                 'scope' => 'col',
                 'searchable' => true,
                 'sortable' => true,
-                'title' => trans('general.category'),
+                'title' => trans('general.device_type'),
                 'visible' => true,
                 'formatter' => 'categoriesLinkObjFormatter',
             ], [
@@ -124,7 +124,7 @@ class AssetPresenter extends Presenter
                 'scope' => 'col',
                 'searchable' => true,
                 'sortable' => true,
-                'title' => trans('admin/hardware/form.checkedout_to'),
+                'title' => trans('general.holder'),
                 'visible' => true,
                 'formatter' => 'polymorphicItemFormatter',
             ], [
@@ -918,7 +918,7 @@ class AssetPresenter extends Presenter
                 'scope' => 'col',
                 'searchable' => false,
                 'sortable' => false,
-                'title' => trans('general.category'),
+                'title' => trans('general.device_type'),
                 'formatter' => 'categoriesLinkObjFormatter',
             ], [
                 'field' => 'company.name',

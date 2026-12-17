@@ -26,6 +26,7 @@ class StoreLocalizationSettings extends FormRequest
         return [
             'default_currency' => 'required',
             'locale' => 'required',
+            'timezone' => ['nullable', 'string', 'timezone'],
         ];
     }
 }

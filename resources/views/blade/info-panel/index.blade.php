@@ -334,7 +334,7 @@
         @endif
 
         @if ($infoPanelObj->category)
-            <x-info-element icon_type="category" icon_color="{{ $infoPanelObj->category->tag_color }}" title="{{ trans('general.category') }}">
+            <x-info-element icon_type="category" icon_color="{{ $infoPanelObj->category->tag_color }}" title="{{ $infoPanelObj instanceof \App\Models\Asset ? trans('general.device_type') : trans('general.category') }}">
                 <x-copy-to-clipboard class="pull-right" copy_what="category">{!!  $infoPanelObj->category->present()->nameUrl !!}</x-copy-to-clipboard>
             </x-info-element>
         @endif
