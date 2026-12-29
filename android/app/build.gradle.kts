@@ -22,6 +22,15 @@ val keystoreProperties = Properties().apply {
 android {
     namespace = "com.grokability.snipeitmobile"
     compileSdk = 34
+    /*
+     * 关闭 release 构建的致命 lint 检查。
+     * 若构建机的 SDK 里存在命名异常的预览平台（例如 platforms/android-37.0），
+     * AGP 8.6 的 lint 会以 `For input string: "37.0"` 直接中断 assembleRelease，
+     * 与项目代码无关。需要检查代码问题时手动执行 `gradlew :app:lint`。
+     */
+    lint {
+        checkReleaseBuilds = false
+    }
 
     defaultConfig {
         applicationId = "com.grokability.snipeitmobile"
