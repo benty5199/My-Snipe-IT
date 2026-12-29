@@ -104,3 +104,33 @@ opencode.json
 # 本地部署脚本（含内网 NAS 地址，Public 仓库不入库）
 /remote-run.ps1
 /sync-to-nas.ps1
+
+# ==== Public 仓库安全过滤（2026-12-29）====
+# 内部项目文档：含内网 IP、测试账号密码、数据库密码、公司名与人员姓名。
+# 仅白名单内的三份对外文档允许入库。
+/docs/*
+!/docs/安装部署指南.md
+!/docs/系统架构说明.md
+!/docs/用户使用手册.md
+# 本地 AI 工具配置与工作区设置（含本机路径）
+/.trae/
+/.vscode/
+# 远程部署/调试日志与上传包
+/storage/logs/remote/
+*.tar.gz
+# Android 签名与构建产物
+*.jks
+*.keystore
+*.apk
+*.aab
+/android/.gradle/
+/android/build/
+/android/app/build/
+/android/local.properties
+# 本地覆盖与备份文件
+*.bak
+*.orig
+*.rej
+.env.local
+.env.*.local
+docker-compose.override.yml
