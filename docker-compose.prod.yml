@@ -1,0 +1,64 @@
+# Snipe-IT 企业定制版 —— 生产部署 compose
+#
+# 与本仓库根目录的 docker-compose.yml（上游官方版）的区别：
+#   - 使用 bind mount 把 ./app 挂进容器，跑的是**本仓库定制源码**，不是镜像内置的上游代码
+#   - 数据（上传文件、签名、日志、MySQL）全部落在宿主机 ./data 下，便于备份与迁移
+#   - APP_KEY / APP_URL 通过变量注入，不在文件里硬编码
+#
+# 使用方式与完整步骤见 docs/安装部署指南.md 第二章。
+# 启动：docker compose -f docker-compose.prod.yml up -d
+
+services:
+  app:
+    image: snipe/snipe-it:${APP_VERSION:-latest}
+    container_name: snipeit-app
+    restart: unless-stopped
+    ports:
+      - "${APP_PORT:-8000}:80"
+    volumes:
+      # 定制源码（必须）：容器内 /var/www/html 指向宿主机 ./app
+      - ./app:/var/www/html
+      # 上传文件 / 签名 / 备份等持久化数据
+      - ./data/storage:/var/lib/snipeit
+      - ./data/logs:/var/log/snipeit
+    environment:
+      - APP_DEBUG=false
+      - APP_TIMEZONE=${APP_TIMEZONE:-Asia/Shanghai}
+      - SEARCH_BACKEND=${SEARCH_BACKEND:-mysql}
+      # 数据库
+      - DB_CONNECTION=mysql
+      - DB_HOST=db
+      - DB_PORT=3306
+      - DB_DATABASE=${MYSQL_DATABASE:-snipeit}
+      - DB_USERNAME=${MYSQL_USER:-snipeit}
+      - DB_PASSWORD=${MYSQL_PASSWORD}
+      # 应用密钥与访问地址（由宿主机 .env 提供，切勿硬编码）
+      - APP_KEY=${APP_KEY}
+      - APP_URL=${APP_URL}
+      # app/.env 中 DB_* 使用 ${MYSQL_*} 展开，因此这些变量必须保留
+      - MYSQL_DATABASE=${MYSQL_DATABASE:-snipeit}
+      - MYSQL_USER=${MYSQL_USER:-snipeit}
+      - MYSQL_PASSWORD=${MYSQL_PASSWORD}
+      - MYSQL_PORT_3306_TCP_ADDR=db
+      - MYSQL_PORT_3306_TCP_PORT=3306
+    depends_on:
+      db:
+        condition: service_healthy
+        restart: true
+
+  db:
+    image: mariadb:11.4
+    container_name: snipeit-db
+    restart: unless-stopped
+    volumes:
+      - ./data/mysql:/var/lib/mysql
+    environment:
+      - MYSQL_DATABASE=${MYSQL_DATABASE:-snipeit}
+      - MYSQL_USER=${MYSQL_USER:-snipeit}
+      - MYSQL_PASSWORD=${MYSQL_PASSWORD}
+      - MYSQL_ROOT_PASSWORD=${MYSQL_ROOT_PASSWORD}
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
