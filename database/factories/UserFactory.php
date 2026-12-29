@@ -43,7 +43,10 @@ class UserFactory extends Factory
             'created_by' => 1,
             'display_name' => null,
             'email' => $this->faker->safeEmail(),
-            'employee_num' => $this->faker->numberBetween(3500, 35050),
+            // unique()：employee_num 在 users 表上有唯一索引，批量创建用户时
+            // 纯随机取值会碰撞（报 Duplicate entry）。faker 的 unique 保证
+            // 同一测试进程内不重复。
+            'employee_num' => $this->faker->unique()->numberBetween(3500, 35050),
             'end_date' => $endDate,
             'first_name' => $this->faker->firstName(),
             'jobtitle' => $this->faker->jobTitle(),
@@ -386,6 +389,14 @@ class UserFactory extends Factory
     public function createConsumables()
     {
         return $this->appendPermission(['consumables.create' => '1']);
+    }
+
+    /**
+     * 耗材审批人：主管领导，可审批采购单与入库申请。
+     */
+    public function consumablePurchaseApprover()
+    {
+        return $this->appendPermission(['consumables.purchase.approve' => '1']);
     }
 
     public function cloneConsumables()

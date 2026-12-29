@@ -12,6 +12,7 @@ use BaconQrCode\Writer;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\View\View;
 
 /**
@@ -76,7 +77,7 @@ class GuestFormSettingsController extends Controller
             (string) $data['form_type'],
             $data['batch_name'] ?? null,
             (int) $data['ttl_days'],
-            auth()->id(),
+            Auth::id(),
         );
 
         return redirect()->route('settings.guest_forms.index')->with('success', '二维码已生成。');
@@ -109,6 +110,7 @@ class GuestFormSettingsController extends Controller
         return view('settings.guest-form-print', [
             'token' => $guest_form_token,
             'svg' => $this->renderSvg($guest_form_token),
+            'formUrl' => $this->formUrl($guest_form_token),
         ]);
     }
 

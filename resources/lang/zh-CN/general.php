@@ -873,4 +873,9 @@ return [
     'token_unrevoked' => 'API 令牌已恢复',
     'token_revoked' => 'API 令牌已撤销',
 
+    // 纯 App 用户被拦截访问 Web
+    'pure_app_user_title' => '该账号无法登录网页端',
+    'pure_app_user_message' => '该账号是 App 专用账号（仅限手机 App 使用），不能登录 Web 管理界面。请使用手机 App 登录；如确需网页端权限，请联系管理员为该账号分配相应权限组。',
+    'pure_app_user_logout' => '退出登录并返回登录页',
+
 ];

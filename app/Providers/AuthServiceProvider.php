@@ -397,5 +397,13 @@ class AuthServiceProvider extends ServiceProvider
             return $user->hasAccess('app.login');
         });
 
+        // -----------------------------------------
+        // Consumables Purchase / Stock-in
+        // -----------------------------------------
+        // 耗材采购/入库审批权限：主管领导拥有，超级管理员经 Gate::before 默认放行。
+        Gate::define('consumables.purchase.approve', function ($user) {
+            return $user->hasAccess('consumables.purchase.approve');
+        });
+
     }
 }

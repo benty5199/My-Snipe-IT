@@ -126,5 +126,6 @@ class Kernel extends HttpKernel
         'api-throttle' => SetAPIResponseHeaders::class,
         'health' => null,
         'guest.form' => \App\Http\Middleware\EnsureGuestFormToken::class,
+        'signed' => \Illuminate\Routing\Middleware\ValidateSignature::class,
     ];
 }

@@ -472,16 +472,25 @@ class ConsumablesController extends Controller
     {
         $this->authorize('view.selectlists');
 
+        // 注意：显式 select 时必须包含关联外键 category_id，否则 with('category')
+        // 预加载的结果无法与父模型匹配，category 恒为 null。
         $consumables = Consumable::select([
             'consumables.id',
             'consumables.name',
-        ]);
+            'consumables.category_id',
+        ])->with('category:id,name');
 
         if ($request->filled('search')) {
             $consumables = $consumables->where('consumables.name', 'LIKE', '%'.$request->input('search').'%');
         }
 
         $consumables = $consumables->orderBy('name', 'ASC')->paginate(50);
+
+        // 把分类名挂到动态属性，供 SelectlistTransformer 透传为 result.category，
+        // 采购申请表单据此在选中耗材时自动回填「分类」列。
+        $consumables->getCollection()->each(function (Consumable $consumable): void {
+            $consumable->setAttribute('category_name', $consumable->category?->name);
+        });
 
         return (new SelectlistTransformer)->transformSelectlist($consumables);
     }

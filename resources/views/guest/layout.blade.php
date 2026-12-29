@@ -206,7 +206,8 @@ window.GF = (function () {
             canvas.width = Math.floor(rect.width * ratio);
             canvas.height = Math.floor(rect.height * ratio);
             ctx.scale(ratio, ratio);
-            ctx.lineWidth = 2.2;
+            // 线宽按画布宽度比例设置，与扫码签字板(SignatureModal)保持笔画占比一致
+            ctx.lineWidth = rect.width * 0.009;
             ctx.lineCap = 'round';
             ctx.lineJoin = 'round';
             ctx.strokeStyle = '#1f2d3d';

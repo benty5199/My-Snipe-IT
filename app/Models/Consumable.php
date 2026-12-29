@@ -44,6 +44,7 @@ class Consumable extends SnipeModel
         'company_id' => 'integer',
         'qty' => 'integer',
         'min_amt' => 'integer',
+        'tax_rate' => 'float',
     ];
 
     /**
@@ -60,6 +61,7 @@ class Consumable extends SnipeModel
         'purchase_date' => 'date_format:Y-m-d|nullable',
         'default_supplier_id' => 'nullable|integer|exists:suppliers,id',
         'default_purchase_cost' => 'numeric|nullable|gte:0|max:99999999999999999.99',
+        'tax_rate' => 'numeric|nullable|gte:0|lte:100',
         'requestable' => 'nullable|boolean',
     ];
 
@@ -97,6 +99,7 @@ class Consumable extends SnipeModel
         'notes',
         'default_supplier_id',
         'default_purchase_cost',
+        'tax_rate',
     ];
 
     use Searchable;

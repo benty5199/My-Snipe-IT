@@ -20,6 +20,7 @@ use App\Models\AssetRequestForm;
 use App\Models\Category;
 use App\Models\Company;
 use App\Models\User;
+use App\Support\SignatureNormalizer;
 use App\Support\SignatureValidator;
 use Exception;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -374,6 +375,8 @@ class AssetRequestFormController extends Controller
             return $this->forbidden();
         }
 
+        $asset_request_form->loadMissing('reviewerSigner:id,first_name,last_name');
+
         return response()->json(
             Helper::formatStandardApiResponse(
                 'success',
@@ -446,7 +449,10 @@ class AssetRequestFormController extends Controller
             'extra_note' => ['nullable', 'string', 'max:2000'],
         ]);
 
-        if (! SignatureValidator::isValid((string) $request->input('signature_data'))) {
+        // 统一压缩入库：签名体积上限由 SignatureNormalizer 统一控制（≤15KB）。
+        $signature = SignatureNormalizer::normalize((string) $request->input('signature_data'));
+
+        if (! SignatureValidator::isValid($signature)) {
             return response()->json(
                 Helper::formatStandardApiResponse('error', null, '签名格式非法或文件过大（上限 200KB，需 PNG/WEBP）。'),
                 422,
@@ -456,7 +462,7 @@ class AssetRequestFormController extends Controller
         try {
             SignAssetRequestFormAction::run(
                 $asset_request_form,
-                (string) $request->input('signature_data'),
+                (string) $signature,
                 $request->input('extra_note'),
             );
         } catch (InvalidAssetFormTransition $e) {
@@ -504,7 +510,13 @@ class AssetRequestFormController extends Controller
                     break;
 
                 case 'approve':
-                    ApproveAssetRequestFormAction::run($asset_request_form, $reviewer);
+                    // App 端原生画板签字随 approve 提交；Web 端已扫码预存则传空，Action 校验已存在。
+                    $sig = $request->input('reviewer_signature_data');
+                    ApproveAssetRequestFormAction::run(
+                        $asset_request_form,
+                        $reviewer,
+                        is_string($sig) ? $sig : null,
+                    );
                     break;
 
                 case 'return':
@@ -552,22 +564,44 @@ class AssetRequestFormController extends Controller
     }
 
     /**
-     * 管理员待办数量（申请 + 退还合计，用于角标）。
+     * 资产板块角标计数（任何登录用户可调用，不再对普通员工 403）。
+     *
+     * 口径拆分为两部分，职责互不重叠：
+     *   - request_count / return_count / stockin_count / total：审批侧待办，仅资产管理员有值，否则为 0；
+     *   - my_request_todo_count：申请侧「我的待办」= 我本人资产领用单的 assigned（待我签字）+ returned（待我修改重提）；
+     *   - my_return_todo_count：申请侧「我的待办」= 我本人资产退还单的 returned（待我修改重提）。
      */
     public function pendingCount(): JsonResponse
     {
-        if (! auth()->user()->can('create', Asset::class)) {
-            return $this->forbidden();
-        }
+        $user = auth()->user();
+        $canApprove = $user->can('create', Asset::class);
 
-        $requestCount = AssetRequestForm::query()->awaitingAdmin()->count();
-        $returnCount = \App\Models\AssetReturnForm::query()->awaitingAdmin()->count();
+        $requestCount = $canApprove ? AssetRequestForm::query()->awaitingAdmin()->count() : 0;
+        $returnCount = $canApprove ? \App\Models\AssetReturnForm::query()->awaitingAdmin()->count() : 0;
+        $stockinCount = $canApprove ? \App\Models\AssetStockInForm::query()->awaitingAdmin()->count() : 0;
+
+        $myRequestTodo = AssetRequestForm::query()
+            ->where('user_id', $user->id)
+            ->whereIn('status', [
+                \App\Enums\AssetRequestFormState::Assigned->value,
+                \App\Enums\AssetRequestFormState::Returned->value,
+            ])
+            ->count();
+
+        $myReturnTodo = \App\Models\AssetReturnForm::query()
+            ->where('user_id', $user->id)
+            ->where('status', \App\Enums\AssetReturnFormState::Returned->value)
+            ->count();
 
         return response()->json(
             Helper::formatStandardApiResponse('success', [
                 'request_count' => $requestCount,
                 'return_count' => $returnCount,
-                'total' => $requestCount + $returnCount,
+                'stockin_count' => $stockinCount,
+                'my_request_todo_count' => $myRequestTodo,
+                'my_return_todo_count' => $myReturnTodo,
+                // total 保持为「审批侧待办」，供审批页/底部审批角标沿用，不混入申请侧数量。
+                'total' => $requestCount + $returnCount + $stockinCount,
             ], null),
         );
     }

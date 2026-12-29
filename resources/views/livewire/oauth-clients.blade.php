@@ -10,6 +10,17 @@
     @endif
 
     @if ($this->showOauthClients())
+        <div class="alert alert-warning" style="margin-top: 15px;">
+            <h4>{{ trans('admin/settings/general.oauth_mobile_client_heading') }}</h4>
+            <p>{{ trans('admin/settings/general.oauth_mobile_client_warning') }}</p>
+            <p>
+                <strong>{{ trans('admin/settings/general.oauth_mobile_client_redirect_label') }}:</strong>
+                <code>{{ $mobileRedirect }}</code>
+            </p>
+            <button type="button" class="btn btn-primary" wire:click="provisionMobileClient" wire:loading.attr="disabled">
+                <i class="fas fa-rotate"></i> {{ trans('admin/settings/general.oauth_mobile_client_button') }}
+            </button>
+        </div>
         @if($clients->count() === 0)
             <p>{{ trans('admin/settings/general.oauth_no_clients') }}</p>
         @else

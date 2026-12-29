@@ -19,6 +19,7 @@ use App\Models\Company;
 use App\Models\Consumable;
 use App\Models\ConsumableRequestForm;
 use App\Models\User;
+use App\Support\SignatureNormalizer;
 use App\Support\SignatureValidator;
 use Exception;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -158,18 +159,35 @@ class ConsumableRequestFormController extends Controller
     /**
      * 管理员待办数量（耗材申请）。
      */
+    /**
+     * 耗材申请角标计数（任何登录用户可调用，不再对普通员工 403）。
+     *
+     * 口径拆分为两部分，职责互不重叠：
+     *   - request_count / total：审批侧待办（submitted / viewed / signed），仅耗材管理员有值，否则为 0；
+     *   - my_todo_count：申请侧「我的待办」= assigned（待我签字）+ returned（待我修改重提）。
+     */
     public function pendingCount(): JsonResponse
     {
-        if (! auth()->user()->can('create', Consumable::class)) {
-            return $this->forbidden();
-        }
+        $user = auth()->user();
 
-        $count = ConsumableRequestForm::query()->awaitingAdmin()->count();
+        $adminCount = $user->can('create', Consumable::class)
+            ? ConsumableRequestForm::query()->awaitingAdmin()->count()
+            : 0;
+
+        $myTodoCount = ConsumableRequestForm::query()
+            ->where('user_id', $user->id)
+            ->whereIn('status', [
+                ConsumableRequestFormState::Assigned->value,
+                ConsumableRequestFormState::Returned->value,
+            ])
+            ->count();
 
         return response()->json(
             Helper::formatStandardApiResponse('success', [
-                'request_count' => $count,
-                'total' => $count,
+                'request_count' => $adminCount,
+                'my_todo_count' => $myTodoCount,
+                // total 保持为「审批侧待办」，供审批页/审批枢纽角标沿用，避免混入申请侧数量。
+                'total' => $adminCount,
             ], null),
         );
     }
@@ -265,6 +283,8 @@ class ConsumableRequestFormController extends Controller
             return $this->forbidden();
         }
 
+        $consumable_request_form->loadMissing(['reviewerSigner:id,first_name,last_name']);
+
         return response()->json(
             Helper::formatStandardApiResponse(
                 'success',
@@ -336,7 +356,10 @@ class ConsumableRequestFormController extends Controller
             'signature_data' => ['required', 'string'],
         ]);
 
-        if (! SignatureValidator::isValid((string) $request->input('signature_data'))) {
+        // 统一压缩入库：签名体积上限由 SignatureNormalizer 统一控制（≤15KB）。
+        $signature = SignatureNormalizer::normalize((string) $request->input('signature_data'));
+
+        if (! SignatureValidator::isValid($signature)) {
             return response()->json(
                 Helper::formatStandardApiResponse('error', null, '签名格式非法或文件过大（上限 200KB，需 PNG/WEBP）。'),
                 422,
@@ -346,7 +369,7 @@ class ConsumableRequestFormController extends Controller
         try {
             SignConsumableRequestFormAction::run(
                 $consumable_request_form,
-                (string) $request->input('signature_data'),
+                (string) $signature,
             );
         } catch (InvalidAssetFormTransition $e) {
             return $this->conflict($e->getMessage());
@@ -403,7 +426,13 @@ class ConsumableRequestFormController extends Controller
                     break;
 
                 case 'approve':
-                    ApproveConsumableRequestFormAction::run($consumable_request_form, $reviewer);
+                    // App 端原生画板签字随 approve 提交；Web 端已扫码预存则传空，Action 校验已存在。
+                    $sig = $request->input('reviewer_signature_data');
+                    ApproveConsumableRequestFormAction::run(
+                        $consumable_request_form,
+                        $reviewer,
+                        is_string($sig) ? $sig : null,
+                    );
                     break;
 
                 case 'return':

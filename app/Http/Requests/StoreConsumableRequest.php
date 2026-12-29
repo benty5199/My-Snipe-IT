@@ -22,8 +22,11 @@ class StoreConsumableRequest extends ImageUploadRequest
     {
         parent::prepareForValidation();
 
-        if ($this->filled('purchase_cost') && ! is_float($this->input('purchase_cost')) && preg_match('/^[\d.,]+$/', (string) $this->input('purchase_cost'))) {
-            $this->merge(['purchase_cost' => Helper::ParseCurrency($this->input('purchase_cost'))]);
+        // 两个金额字段都允许千分位/小数点输入（如 1,234.50），统一转成纯数值。
+        foreach (['purchase_cost', 'default_purchase_cost'] as $costField) {
+            if ($this->filled($costField) && ! is_float($this->input($costField)) && preg_match('/^[\d.,]+$/', (string) $this->input($costField))) {
+                $this->merge([$costField => Helper::ParseCurrency($this->input($costField))]);
+            }
         }
 
         // Scalar-guard: Category::find() on an array/object arg returns
@@ -60,6 +63,8 @@ class StoreConsumableRequest extends ImageUploadRequest
                 'manufacturer_id' => 'integer|nullable',
                 'location_id' => 'integer|nullable',
                 'default_supplier_id' => 'integer|nullable',
+                'default_purchase_cost' => 'numeric|nullable|gte:0',
+                'tax_rate' => 'numeric|nullable|gte:0|lte:100',
             ],
             parent::rules(),
         );

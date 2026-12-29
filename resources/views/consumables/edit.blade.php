@@ -121,6 +121,29 @@
                     <x-input.quantity :item="$item"/>
                 @endif
 
+                {{-- 档案默认单价（不含税）仅编辑时可维护；创建时上面「单价」会同步写入本字段。 --}}
+                @if ($item->id)
+                    <x-input.purchase-cost
+                        :label="'默认采购单价（不含税）'"
+                        name="default_purchase_cost"
+                        :item="$item"
+                        :currencyType="$item->location->currency ?? null"
+                    />
+                @endif
+
+                {{-- 税率：耗材报表按「含税 / 不含税」换算成本时使用；留空视为 0。 --}}
+                <x-form.row
+                    :label="'税率（%）'"
+                    name="tax_rate"
+                    type="number"
+                    :item="$item"
+                    input_div_class="col-md-3"
+                    input_group_addon="%"
+                    min="0"
+                    max="100"
+                    :help_text="'百分比数值，如 13 表示 13%；留空视为 0（含税与不含税成本相同）。'"
+                />
+
                 <x-input.supplier-select
                     :label="trans('general.default_supplier')"
                     name="default_supplier_id"

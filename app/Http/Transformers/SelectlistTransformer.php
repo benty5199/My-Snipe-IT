@@ -38,6 +38,12 @@ class SelectlistTransformer
                 $row['disabled'] = true;
             }
 
+            // Optional: category name (consumables only) — drives the "分类" column
+            // in the consumable purchase form so it auto-fills when a user picks an item.
+            if (! empty($select_item->category_name)) {
+                $row['category'] = $select_item->category_name;
+            }
+
             $items_array[] = $row;
         }
 

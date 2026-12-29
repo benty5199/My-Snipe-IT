@@ -56,6 +56,10 @@ class AssetRequestForm extends Model
         'review_note',
         'reviewed_by',
         'reviewed_at',
+        // 管理员审批电子签字（镜像耗材申请单 reviewer_signature_*）
+        'reviewer_signature_data',
+        'reviewer_signed_by',
+        'reviewer_signed_at',
     ];
 
     protected $casts = [
@@ -69,6 +73,7 @@ class AssetRequestForm extends Model
         'reviewed_by' => 'int',
         'signed_at' => 'datetime',
         'reviewed_at' => 'datetime',
+        'reviewer_signed_at' => 'datetime',
     ];
 
     protected $attributes = [
@@ -123,6 +128,22 @@ class AssetRequestForm extends Model
     public function reviewer(): BelongsTo
     {
         return $this->belongsTo(User::class, 'reviewed_by', 'id');
+    }
+
+    /**
+     * 管理员签字人（reviewer_signed_by）。
+     *
+     * @return BelongsTo<User, $this>
+     */
+    public function reviewerSigner(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'reviewer_signed_by', 'id');
+    }
+
+    /** 是否已完成管理员电子签字。 */
+    public function hasReviewerSignature(): bool
+    {
+        return ! empty($this->reviewer_signature_data);
     }
 
     public function scopeForUser(Builder $query, int $userId): Builder

@@ -141,6 +141,11 @@ return [
             'permission' => 'consumables.files',
             'display' => true,
         ],
+        [
+            // 耗材采购/入库审批权限：主管领导拥有，超级管理员默认拥有
+            'permission' => 'consumables.purchase.approve',
+            'display' => true,
+        ],
     ],
 
     'Licenses' => [

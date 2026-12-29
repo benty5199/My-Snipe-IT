@@ -2,6 +2,7 @@
 
 namespace App\Livewire;
 
+use App\Actions\OAuth\ProvisionMobileOAuthClientAction;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Laravel\Passport\Client;
@@ -118,6 +119,8 @@ class OauthClients extends Component
         return view('livewire.oauth-clients', [
             'clients' => $clients,
             'authorizedApplications' => $authorizedApplications,
+            'mobileRedirect' => ProvisionMobileOAuthClientAction::REDIRECT,
+            'mobileClientName' => ProvisionMobileOAuthClientAction::NAME,
         ]);
     }
 
@@ -145,6 +148,33 @@ class OauthClients extends Component
 
         session()->flash('success', trans('admin/settings/message.oauth.client_created'));
         $this->dispatch('clientCreated');
+    }
+
+    /**
+     * Idempotently provision (create / restore) the public PKCE OAuth client
+     * the mobile app needs to log in. The admin "Create Client" form cannot
+     * produce a usable client for the app: its `url` validation rule rejects
+     * the app's custom redirect scheme, and ClientRepository::create mints a
+     * secret that makes the client confidential (so the app's secret-less
+     * token exchange fails). This dedicated action is the supported recovery
+     * path after a database rebuild or an accidental revoke.
+     */
+    public function provisionMobileClient(): void
+    {
+        if (! auth()->user()?->isSuperUser()) {
+            abort(403);
+        }
+
+        $result = ProvisionMobileOAuthClientAction::run();
+
+        $messageKey = match ($result['status']) {
+            'created' => 'admin/settings/message.oauth.mobile_client_created',
+            'unrevoked', 'normalized' => 'admin/settings/message.oauth.mobile_client_restored',
+            default => 'admin/settings/message.oauth.mobile_client_already_active',
+        };
+
+        session()->flash('success', trans($messageKey, ['id' => $result['client']->id]));
+        $this->dispatch('mobileClientProvisioned');
     }
 
     public function deleteClient(Client $clientId): void

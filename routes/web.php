@@ -775,21 +775,92 @@ Route::group(['middleware' => ['auth']], function () {
         ->breadcrumbs(fn (Trail $trail) => $trail->parent('consumables.index')
             ->push('耗材记录', route('consumables.records')));
 
-    // 耗材二级目录占位页：入库 / 采购申请 / 报表（后续开发填充）
-    Route::get('consumable-stockin', [\App\Http\Controllers\Consumables\PlaceholderController::class, 'stockin'])
-        ->name('consumables.stockin')
-        ->breadcrumbs(fn (Trail $trail) => $trail->parent('consumables.index')
-            ->push('耗材入库', route('consumables.stockin')));
+    // 耗材记录 → 申请记录打印：先确认数据范围，再进入打印预览
+    Route::get('consumable-records/print', [\App\Http\Controllers\Consumables\ConsumableRequestPrintController::class, 'filter'])
+        ->name('consumables.records.print')
+        ->breadcrumbs(fn (Trail $trail) => $trail->parent('consumables.records')
+            ->push('打印申请记录', route('consumables.records.print')));
 
-    Route::get('consumable-purchase', [\App\Http\Controllers\Consumables\PlaceholderController::class, 'purchase'])
+    Route::get('consumable-records/print/preview', [\App\Http\Controllers\Consumables\ConsumableRequestPrintController::class, 'preview'])
+        ->name('consumables.records.print.preview')
+        ->breadcrumbs(fn (Trail $trail) => $trail->parent('consumables.records.print')
+            ->push('打印预览'));
+
+    // 耗材 → 耗材采购申请 / 耗材入库（采购进货，增加库存，与领用出库为两条独立流程）
+    // 采购申请单：列表/新建、详情、打印
+    Route::get('consumable-purchase', [\App\Http\Controllers\Consumables\PurchaseController::class, 'index'])
         ->name('consumables.purchase')
         ->breadcrumbs(fn (Trail $trail) => $trail->parent('consumables.index')
             ->push('耗材采购申请', route('consumables.purchase')));
 
-    Route::get('consumable-report', [\App\Http\Controllers\Consumables\PlaceholderController::class, 'report'])
+    Route::post('consumable-purchase', [\App\Http\Controllers\Consumables\PurchaseController::class, 'store'])
+        ->name('consumables.purchase.store');
+
+    Route::get('consumable-purchase/{consumablePurchaseOrder}', [\App\Http\Controllers\Consumables\PurchaseController::class, 'show'])
+        ->name('consumables.purchase.show')
+        ->breadcrumbs(fn (Trail $trail, \App\Models\ConsumablePurchaseOrder $order) => $trail->parent('consumables.purchase')
+            ->push($order->form_no, route('consumables.purchase.show', $order)));
+
+    Route::get('consumable-purchase/{consumablePurchaseOrder}/print', [\App\Http\Controllers\Consumables\PurchasePrintController::class, 'show'])
+        ->name('consumables.purchase.print')
+        ->breadcrumbs(fn (Trail $trail, \App\Models\ConsumablePurchaseOrder $order) => $trail->parent('consumables.purchase.show', $order)
+            ->push('打印'));
+
+    // 主管领导审批：采购单通过/驳回/退回、入库申请通过
+    Route::post('consumable-purchase/{consumablePurchaseOrder}/leader-approve', [\App\Http\Controllers\Consumables\PurchaseApprovalController::class, 'leaderApprove'])
+        ->name('consumables.purchase.leader-approve');
+
+    Route::post('consumable-purchase/{consumablePurchaseOrder}/leader-reject', [\App\Http\Controllers\Consumables\PurchaseApprovalController::class, 'leaderReject'])
+        ->name('consumables.purchase.leader-reject');
+
+    Route::post('consumable-purchase/{consumablePurchaseOrder}/leader-return', [\App\Http\Controllers\Consumables\PurchaseApprovalController::class, 'leaderReturn'])
+        ->name('consumables.purchase.leader-return');
+
+    // 主管领导扫码签字状态：web 详情页轮询，手机签完后自动刷新显示签名
+    Route::get('consumable-purchase/{consumablePurchaseOrder}/signature-status', [\App\Http\Controllers\Consumables\PurchaseApprovalController::class, 'signatureStatus'])
+        ->name('consumables.purchase.signature-status');
+
+    // 退回后耗材管理员修改明细并重新提交
+    Route::get('consumable-purchase/{consumablePurchaseOrder}/edit', [\App\Http\Controllers\Consumables\PurchaseController::class, 'edit'])
+        ->name('consumables.purchase.edit')
+        ->breadcrumbs(fn (Trail $trail, \App\Models\ConsumablePurchaseOrder $order) => $trail->parent('consumables.purchase.show', $order)
+            ->push('修改', route('consumables.purchase.edit', $order)));
+
+    Route::put('consumable-purchase/{consumablePurchaseOrder}', [\App\Http\Controllers\Consumables\PurchaseController::class, 'update'])
+        ->name('consumables.purchase.update');
+
+    // 耗材入库：未完成记录列表、分批到货登记、主管领导审批入库
+    Route::get('consumable-stockin', [\App\Http\Controllers\Consumables\StockInController::class, 'index'])
+        ->name('consumables.stockin')
+        ->breadcrumbs(fn (Trail $trail) => $trail->parent('consumables.index')
+            ->push('耗材入库', route('consumables.stockin')));
+
+    Route::get('consumable-stockin/{consumablePurchaseOrder}/receive', [\App\Http\Controllers\Consumables\StockInController::class, 'receive'])
+        ->name('consumables.stockin.receive')
+        ->breadcrumbs(fn (Trail $trail, \App\Models\ConsumablePurchaseOrder $order) => $trail->parent('consumables.stockin')
+            ->push($order->form_no.' 登记到货', route('consumables.stockin.receive', $order)));
+
+    Route::post('consumable-stockin/{consumablePurchaseOrder}/receive', [\App\Http\Controllers\Consumables\StockInController::class, 'submitReceive'])
+        ->name('consumables.stockin.receive.store');
+
+    // 收货人手机扫码签字状态查询：登记页轮询，手机签完后据此自动刷新（需登录 + 入库登记权限）
+    Route::get('consumable-stockin/{consumablePurchaseOrder}/signature-status', [\App\Http\Controllers\Consumables\StockInController::class, 'signatureStatus'])
+        ->name('consumables.stockin.signature-status');
+
+    Route::post('consumable-stockin/{consumablePurchaseOrder}/approve', [\App\Http\Controllers\Consumables\PurchaseApprovalController::class, 'approveStockIn'])
+        ->name('consumables.stockin.approve');
+
+    Route::post('consumable-stockin/{consumablePurchaseOrder}/return', [\App\Http\Controllers\Consumables\PurchaseApprovalController::class, 'returnStockIn'])
+        ->name('consumables.stockin.return');
+
+    // 耗材报表：领用申请趋势统计（表格 / 图表两种形式），数据由 consumables.report.data 提供
+    Route::get('consumable-report', [\App\Http\Controllers\Consumables\ConsumableReportController::class, 'index'])
         ->name('consumables.report')
         ->breadcrumbs(fn (Trail $trail) => $trail->parent('consumables.index')
             ->push('耗材报表', route('consumables.report')));
+
+    Route::get('consumable-report/data', [\App\Http\Controllers\Consumables\ConsumableReportController::class, 'data'])
+        ->name('consumables.report.data');
 
     // 配件 → 配件领用记录（参照耗材记录页，数据来自 action_logs）
     Route::get('accessory-records', [\App\Http\Controllers\AccessoryRecordsController::class, 'index'])
@@ -1309,3 +1380,107 @@ Route::prefix('m')->name('guest.')->middleware(['throttle:30,1'])->group(functio
     Route::post('/consumable-request-form/{id}/resubmit', [GuestFormController::class, 'resubmitConsumableRequest'])->name('consumable-request-form.resubmit')->whereNumber('id');
     Route::post('/consumable-request-form/{id}/clear-signature', [GuestFormController::class, 'clearConsumableSignature'])->name('consumable-request-form.clear-signature')->whereNumber('id');
 });
+
+/*
+|--------------------------------------------------------------------------
+| 耗材采购主管领导「手机扫码签字」（免登录，凭临时签名 URL 进入）
+|--------------------------------------------------------------------------
+|
+| 二维码由 web 详情页用 URL::temporarySignedRoute 生成（24h 有效，
+| 携带 approver 参数，防篡改）。手机扫码后打开横版签字页，签完把签名
+| 存回采购单；状态仍为待审批，审批通过仍由主管在 web 端确认。
+|
+*/
+Route::prefix('m/purchase-sign')->name('consumables.purchase.mobile-sign.')
+    ->middleware(['throttle:30,1', 'signed'])
+    ->group(function (): void {
+        Route::get('/{consumablePurchaseOrder}', [\App\Http\Controllers\Consumables\PurchaseMobileSignatureController::class, 'show'])
+            ->name('show');
+        Route::post('/{consumablePurchaseOrder}', [\App\Http\Controllers\Consumables\PurchaseMobileSignatureController::class, 'sign'])
+            ->name('sign');
+        Route::get('/{consumablePurchaseOrder}/status', [\App\Http\Controllers\Consumables\PurchaseMobileSignatureController::class, 'status'])
+            ->name('status');
+    });
+
+/*
+|--------------------------------------------------------------------------
+| 耗材采购入库「收货人手机扫码签字」（免登录，凭临时签名 URL 进入）
+|--------------------------------------------------------------------------
+|
+| 与主管领导扫码签字同构：登记到货页生成二维码（24h 有效，携带 receiver 参数
+| 防篡改），手机扫码打开横版签字页，签完把收货人签名存回采购单的在途字段
+| （pending_receiver_*）；状态不变，到货登记提交时复用已存签名。
+|
+*/
+Route::prefix('m/purchase-receiver-sign')->name('consumables.purchase.mobile-receiver-sign.')
+    ->middleware(['throttle:30,1', 'signed'])
+    ->group(function (): void {
+        Route::get('/{consumablePurchaseOrder}', [\App\Http\Controllers\Consumables\PurchaseMobileSignatureController::class, 'receiverShow'])
+            ->name('show');
+        Route::post('/{consumablePurchaseOrder}', [\App\Http\Controllers\Consumables\PurchaseMobileSignatureController::class, 'receiverSign'])
+            ->name('sign');
+        Route::get('/{consumablePurchaseOrder}/status', [\App\Http\Controllers\Consumables\PurchaseMobileSignatureController::class, 'receiverStatus'])
+            ->name('status');
+    });
+
+/*
+|--------------------------------------------------------------------------
+| 耗材申请单「管理员审批签字」手机扫码签字（免登录，凭临时签名 URL 进入）
+|--------------------------------------------------------------------------
+|
+| 与采购主管扫码签字同构：web 审批详情页生成二维码（24h 有效，携带 approver 参数
+| 防篡改），手机扫码打开横版签字页，签完把管理员签名存回申请单（reviewer_signature_*）；
+| 状态不变，审批通过（approve）时强制校验已签字。
+|
+*/
+Route::prefix('m/consumable-request-sign')->name('consumables.request.mobile-sign.')
+    ->middleware(['throttle:30,1', 'signed'])
+    ->group(function (): void {
+        Route::get('/{consumable_request_form}', [\App\Http\Controllers\Consumables\ConsumableRequestMobileSignatureController::class, 'show'])
+            ->name('show');
+        Route::post('/{consumable_request_form}', [\App\Http\Controllers\Consumables\ConsumableRequestMobileSignatureController::class, 'sign'])
+            ->name('sign');
+        Route::get('/{consumable_request_form}/status', [\App\Http\Controllers\Consumables\ConsumableRequestMobileSignatureController::class, 'status'])
+            ->name('status');
+    });
+
+/*
+|--------------------------------------------------------------------------
+| 资产领用申请单「管理员审批签字」手机扫码签字（免登录，凭临时签名 URL 进入）
+|--------------------------------------------------------------------------
+|
+| 与耗材申请单扫码签字同构：web 审批详情页生成二维码（24h 有效，携带 approver 参数
+| 防篡改），手机扫码打开横版签字页，签完把管理员签名存回申请单（reviewer_signature_*）；
+| 状态不变，审批通过（approve）时强制校验已签字。
+|
+*/
+Route::prefix('m/asset-request-sign')->name('assets.request.mobile-sign.')
+    ->middleware(['throttle:30,1', 'signed'])
+    ->group(function (): void {
+        Route::get('/{asset_request_form}', [\App\Http\Controllers\Assets\AssetRequestFormMobileSignatureController::class, 'show'])
+            ->name('show');
+        Route::post('/{asset_request_form}', [\App\Http\Controllers\Assets\AssetRequestFormMobileSignatureController::class, 'sign'])
+            ->name('sign');
+        Route::get('/{asset_request_form}/status', [\App\Http\Controllers\Assets\AssetRequestFormMobileSignatureController::class, 'status'])
+            ->name('status');
+    });
+
+/*
+|--------------------------------------------------------------------------
+| 资产退还单「管理员审批签字」手机扫码签字（免登录，凭临时签名 URL 进入）
+|--------------------------------------------------------------------------
+|
+| 退还单没有独立的「已签字」状态，终审环节即「已查看（待核准）」（viewed），
+| 因此可签状态为 viewed；签字只写 reviewer_signature_*，状态不变。
+|
+*/
+Route::prefix('m/asset-return-sign')->name('assets.return.mobile-sign.')
+    ->middleware(['throttle:30,1', 'signed'])
+    ->group(function (): void {
+        Route::get('/{asset_return_form}', [\App\Http\Controllers\Assets\AssetReturnFormMobileSignatureController::class, 'show'])
+            ->name('show');
+        Route::post('/{asset_return_form}', [\App\Http\Controllers\Assets\AssetReturnFormMobileSignatureController::class, 'sign'])
+            ->name('sign');
+        Route::get('/{asset_return_form}/status', [\App\Http\Controllers\Assets\AssetReturnFormMobileSignatureController::class, 'status'])
+            ->name('status');
+    });

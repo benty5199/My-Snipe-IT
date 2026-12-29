@@ -64,6 +64,55 @@ class GuestFormToken extends Model
         return self::typeMap()[$this->form_type]['label'] ?? $this->form_type;
     }
 
+    /**
+     * 打印页右侧「使用流程」引导步骤，按表单类型返回。
+     *
+     * @return array<int, array{title: string, desc: string}>
+     */
+    public function flowSteps(): array
+    {
+        return match ($this->form_type) {
+            self::TYPE_ASSET_REQUEST => [
+                ['title' => '扫码进入', 'desc' => '用微信或手机浏览器扫描左侧二维码，打开资产申请单。'],
+                ['title' => '填写申请信息', 'desc' => '选择所需资产型号、数量，并确认领用人信息。'],
+                ['title' => '等待管理员分配资产', 'desc' => '提交后由资产管理员为您匹配并分配可用的资产资源。'],
+                ['title' => '手写签名提交', 'desc' => '在表单内手写签名后提交，进入审批流程。'],
+                ['title' => '等待管理员审批', 'desc' => '资产管理员审批申请单，可随时在表单内查看进度。'],
+                ['title' => '领取资产', 'desc' => '审批通过后，按通知到指定地点完成资产领取。'],
+            ],
+            self::TYPE_ASSET_RETURN => [
+                ['title' => '扫码进入', 'desc' => '扫描左侧二维码，打开资产退还单。'],
+                ['title' => '填写退还信息', 'desc' => '选择要退还的资产，确认退还原因与当前状态。'],
+                ['title' => '手写签名提交', 'desc' => '在表单内手写签名后提交退还申请。'],
+                ['title' => '等待管理员审批', 'desc' => '资产管理员审批退还申请，可在表单内查看进度。'],
+                ['title' => '完成退还', 'desc' => '审批通过后完成资产退还，单据状态同步更新。'],
+            ],
+            self::TYPE_CONSUMABLE => [
+                ['title' => '扫码进入', 'desc' => '扫描左侧二维码，打开耗材申请单。'],
+                ['title' => '填写申请信息', 'desc' => '选择所需耗材及申请数量，并确认领用人信息。'],
+                ['title' => '等待管理员分配耗材', 'desc' => '提交后由资产管理员为您匹配并分配可用的耗材。'],
+                ['title' => '手写签名提交', 'desc' => '在表单内手写签名后提交，进入审批流程。'],
+                ['title' => '等待管理员审批', 'desc' => '资产管理员审批耗材申请，可随时在表单内查看进度。'],
+                ['title' => '领用耗材', 'desc' => '审批通过后，按通知到指定地点完成耗材领取。'],
+            ],
+            self::TYPE_ACCESSORY => [
+                ['title' => '扫码进入', 'desc' => '扫描左侧二维码，打开配件申请单。'],
+                ['title' => '填写申请', 'desc' => '选择所需配件及申请数量。'],
+                ['title' => '手写签名提交', 'desc' => '在表单内手写签名后提交，进入审批流程。'],
+                ['title' => '等待管理员审批', 'desc' => '资产管理员审批配件申请，可在表单内查看进度。'],
+                ['title' => '领取配件', 'desc' => '审批通过后，按通知到指定地点领取配件。'],
+            ],
+            self::TYPE_COMPONENT => [
+                ['title' => '扫码进入', 'desc' => '扫描左侧二维码，打开组件申请单。'],
+                ['title' => '填写申请', 'desc' => '选择所需组件及申请数量。'],
+                ['title' => '手写签名提交', 'desc' => '在表单内手写签名后提交，进入审批流程。'],
+                ['title' => '等待管理员审批', 'desc' => '资产管理员审批组件申请，可在表单内查看进度。'],
+                ['title' => '领取组件', 'desc' => '审批通过后，按通知到指定地点领取组件。'],
+            ],
+            default => [],
+        };
+    }
+
     public function isExpired(): bool
     {
         return $this->expires_at !== null && $this->expires_at->isPast();

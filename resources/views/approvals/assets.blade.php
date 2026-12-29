@@ -79,7 +79,7 @@
                                     <td><span class="label label-{{ $r->status->color() }}">{{ $r->status->label() }}</span></td>
                                     <td>{{ optional($r->created_at)->toDateTimeString() }}</td>
                                     <td>
-                                        <a href="{{ route('approvals.request-forms.show', $r) }}" class="btn btn-sm btn-primary">查看</a>
+                                        <a href="{{ route('approvals.request-forms.show', [$r, 'return_to' => route('approvals.assets')]) }}" class="btn btn-sm btn-primary">查看</a>
 
                                         @if ($statusValue === 'viewed')
                                             <form method="POST" action="{{ route('approvals.request-forms.action', [$r, 'assign']) }}" class="form-inline" style="margin-bottom: 6px;">
@@ -197,7 +197,7 @@
                                     <td><span class="label label-{{ $r->status->color() }}">{{ $r->status->label() }}</span></td>
                                     <td>{{ optional($r->created_at)->toDateTimeString() }}</td>
                                     <td>
-                                        <a href="{{ route('approvals.return-forms.show', $r) }}" class="btn btn-sm btn-primary">查看</a>
+                                        <a href="{{ route('approvals.return-forms.show', [$r, 'return_to' => route('approvals.assets')]) }}" class="btn btn-sm btn-primary">查看</a>
 
                                         @if ($statusValue === 'viewed')
                                             <form method="POST" action="{{ route('approvals.return-forms.action', [$r, 'approve']) }}" style="display:inline">
@@ -265,7 +265,7 @@
                                     </td>
                                     <td>{{ optional($form->submitted_at ?? $form->created_at)->toDateTimeString() }}</td>
                                     <td>
-                                        <a href="{{ route('approvals.asset-stockins.show', $form) }}" class="btn btn-sm btn-primary">审批</a>
+                                        <a href="{{ route('approvals.asset-stockins.show', [$form, 'return_to' => route('approvals.assets')]) }}" class="btn btn-sm btn-primary">审批</a>
                                     </td>
                                 </tr>
                             @endforeach
@@ -314,7 +314,7 @@
                                     <td>{{ optional($form->reviewer)->name ?: '-' }}</td>
                                     <td>{{ optional($form->reviewed_at)->toDateTimeString() ?: '-' }}</td>
                                     <td>
-                                        <a href="{{ route('approvals.asset-stockins.show', $form) }}" class="btn btn-sm btn-default">查看</a>
+                                        <a href="{{ route('approvals.asset-stockins.show', [$form, 'return_to' => route('approvals.assets')]) }}" class="btn btn-sm btn-default">查看</a>
                                     </td>
                                 </tr>
                             @endforeach

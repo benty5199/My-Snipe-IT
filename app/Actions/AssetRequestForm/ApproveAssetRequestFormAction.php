@@ -10,7 +10,10 @@ use App\Models\Department;
 use App\Models\Location;
 use App\Models\Statuslabel;
 use App\Models\User;
+use App\Support\SignatureNormalizer;
+use App\Support\SignatureValidator;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use InvalidArgumentException;
 
 /**
@@ -19,14 +22,32 @@ use InvalidArgumentException;
  *
  * 同时把申请人填写的部门/办公地点/员工号/手机回写到主数据：
  * 部门、办公地点不存在时自动补建，再更新该用户档案。
+ *
+ * 管理员电子签字为终审强制前置：
+ *   - App 端原生画板签字随 approve 传入 $reviewerSignatureData，当场落库；
+ *   - Web 端先扫码签字预存到 reviewer_signature_*，approve 时校验已存在。
+ * 无签字一律抛 InvalidArgumentException（控制器映射为 422 / 错误提示），不签出资产。
  */
 class ApproveAssetRequestFormAction
 {
-    public static function run(AssetRequestForm $form, User $reviewer): AssetRequestForm
+    public static function run(AssetRequestForm $form, User $reviewer, ?string $reviewerSignatureData = null): AssetRequestForm
     {
         $form->assertCanTransitionTo(AssetRequestFormState::Approved);
 
-        return DB::transaction(function () use ($form, $reviewer): AssetRequestForm {
+        return DB::transaction(function () use ($form, $reviewer, $reviewerSignatureData): AssetRequestForm {
+            // 管理员签字校验 / 落库（必须在状态变更前，失败则事务回滚、资产不签出）。
+            if (is_string($reviewerSignatureData) && trim($reviewerSignatureData) !== '') {
+                $signature = SignatureNormalizer::normalize($reviewerSignatureData);
+                if (! SignatureValidator::isValid($signature)) {
+                    throw new InvalidArgumentException('电子签名无效，请重新签名。');
+                }
+                $form->reviewer_signature_data = $signature;
+                $form->reviewer_signed_by = $reviewer->id;
+                $form->reviewer_signed_at = now();
+            } elseif (! $form->hasReviewerSignature()) {
+                throw new InvalidArgumentException('审批通过前请先完成管理员电子签字。');
+            }
+
             self::ensureApplicantUser($form, $reviewer);
             self::checkoutAssignedAsset($form, $reviewer);
 
@@ -275,7 +296,18 @@ class ApproveAssetRequestFormAction
 
         $employeeNumber = trim((string) $form->employee_number);
         if ($employeeNumber !== '') {
-            $updates['employee_num'] = $employeeNumber;
+            // users.employee_num 存在唯一约束：若申请单填写的工号已被「其他用户」占用，
+            // 强制回写会触发 1062 导致整个审批事务回滚、流程卡死。此时跳过工号回写（记日志），
+            // 其余档案字段仍正常同步，审批主流程不被阻断。
+            $occupiedByOther = User::withoutGlobalScope(CompanyableScope::class)
+                ->where('employee_num', $employeeNumber)
+                ->whereKeyNot($user->id)
+                ->exists();
+            if ($occupiedByOther) {
+                Log::warning("资产申请单 #{$form->id} 终审：申请单员工号 {$employeeNumber} 已被其他用户占用，跳过档案工号回写以避免唯一约束冲突。");
+            } else {
+                $updates['employee_num'] = $employeeNumber;
+            }
         }
 
         $phone = trim((string) $form->phone);

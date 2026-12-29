@@ -20,6 +20,7 @@ use App\Models\User;
 use App\Notifications\AcceptanceItemAcceptedNotification;
 use App\Notifications\AcceptanceItemAcceptedToUserNotification;
 use App\Notifications\AcceptanceItemDeclinedNotification;
+use App\Support\SignatureNormalizer;
 use Exception;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
@@ -204,6 +205,17 @@ class AcceptanceController extends Controller
                 // 2000x2000 cap, and getimagesizefromstring already confirmed
                 // the content is a real image rather than attacker-supplied
                 // text passed through base64.
+                // 与申请/审批签名统一体积策略：超过 15KB 的签收签名在服务端重采样压缩。
+                $normalizedSignature = SignatureNormalizer::normalize(base64_encode($decoded_image));
+
+                if ($normalizedSignature !== null) {
+                    $compact = base64_decode($normalizedSignature, true);
+
+                    if ($compact !== false && $compact !== '') {
+                        $decoded_image = $compact;
+                    }
+                }
+
                 $encodedSignatureImage = base64_encode($decoded_image);
 
                 // Storage::put returns false on silent write failures on

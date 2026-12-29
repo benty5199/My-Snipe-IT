@@ -128,7 +128,7 @@ class ApproveAssetStockInFormAction
 
         // 图片在提交时暂存于 storage，审批通过后才移动到资产图片目录
         if ($item->image) {
-            $asset->image = $this->publishImage($item, $asset);
+            $asset->image = self::publishImage($item, $asset);
             $asset->save();
         }
 
@@ -148,7 +148,7 @@ class ApproveAssetStockInFormAction
     /**
      * 将暂存的入库图片发布到资产图片目录，返回资产图片文件名。
      */
-    private function publishImage(AssetStockInFormItem $item, Asset $asset): ?string
+    private static function publishImage(AssetStockInFormItem $item, Asset $asset): ?string
     {
         $source = \Illuminate\Support\Facades\Storage::path($item->image);
 

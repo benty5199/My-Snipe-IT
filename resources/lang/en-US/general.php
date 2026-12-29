@@ -874,4 +874,9 @@ return [
     'token_unrevoked' => 'API token reinstated',
     'token_revoked' => 'API token revoked',
 
+    // Pure App user blocked from the Web UI
+    'pure_app_user_title' => 'This account cannot sign in to the Website',
+    'pure_app_user_message' => 'Your account is an App-only account (mobile App), so the Web management interface is not available. Please use the mobile App to sign in. If you believe you should have Web access, ask an administrator to grant it.',
+    'pure_app_user_logout' => 'Sign out and return to the sign-in page',
+
 ];

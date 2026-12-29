@@ -28,9 +28,17 @@ class ConsumableRequestFormsTransformer
 
     public function transformFormDetail(ConsumableRequestForm $form): array
     {
+        $signer = $form->relationLoaded('reviewerSigner') ? $form->reviewerSigner : null;
+
         return array_merge($this->baseFields($form), [
             'has_signature' => ! empty($form->signature_data),
             'signature_data' => $form->signature_data,
+            'reviewer_has_signature' => $form->hasReviewerSignature(),
+            'reviewer_signature_data' => $form->reviewer_signature_data,
+            'reviewer_signed_at' => optional($form->reviewer_signed_at)->toDateTimeString(),
+            'reviewer_signer' => $signer ? [
+                'name' => trim(($signer->first_name ?? '').' '.($signer->last_name ?? '')),
+            ] : null,
         ]);
     }
 
@@ -64,6 +72,7 @@ class ConsumableRequestFormsTransformer
                 'quantity' => (int) $form->assigned_quantity,
             ] : null,
             'signed_at' => optional($form->signed_at)->toDateTimeString(),
+            'reviewer_has_signature' => $form->hasReviewerSignature(),
             'extra_note' => $form->extra_note,
             'review_note' => $form->review_note,
             'created_at' => optional($form->created_at)->toDateTimeString(),

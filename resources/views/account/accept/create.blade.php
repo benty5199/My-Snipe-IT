@@ -166,7 +166,7 @@
             canvas = wrapper.querySelector("canvas"),
             signaturePad;
 
-        signaturePad = new SignaturePad(canvas);
+        signaturePad = new SignaturePad(canvas, { minWidth: 3, maxWidth: 3, penColor: '#1f2d3d' });
 
         // Adjust canvas coordinate space taking into account pixel ratio,
         // to make it look crisp on smaller screens.
@@ -180,6 +180,8 @@
             canvas.width = canvas.offsetWidth * ratio;
             canvas.height = canvas.offsetHeight * ratio;
             canvas.getContext("2d").scale(ratio, ratio);
+            // 线宽按画布宽度比例设置，与其它签字板保持笔画占比一致（禁用速度动态笔锋）
+            signaturePad.minWidth = signaturePad.maxWidth = Math.max(canvas.offsetWidth * 0.009, 1);
             signaturePad.clear(); // otherwise isEmpty() might return incorrect value
         }
         window.onresize = resizeCanvas;

@@ -10,6 +10,8 @@ use App\Models\ConsumableRequestForm;
 use App\Models\Department;
 use App\Models\Location;
 use App\Models\User;
+use App\Support\SignatureNormalizer;
+use App\Support\SignatureValidator;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use InvalidArgumentException;
@@ -21,16 +23,34 @@ use InvalidArgumentException;
  * （镜像原生耗材签出：写 consumables_users 关联 + 派发签出事件）；
  * 同时把申请单填写的部门/耗材使用地点/员工号/手机回写到申请人档案。
  * 回收数量仅记录在单据上，不回补库存。
+ *
+ * 管理员电子签字为终审强制前置：
+ *   - App 端原生画板签字随 approve 传入 $reviewerSignatureData，当场落库；
+ *   - Web 端先扫码签字预存到 reviewer_signature_*，approve 时校验已存在。
+ * 无签字一律抛 InvalidArgumentException（控制器映射为 422 / 错误提示），不扣库存。
  */
 class ApproveConsumableRequestFormAction
 {
-    public static function run(ConsumableRequestForm $form, User $reviewer): ConsumableRequestForm
+    public static function run(ConsumableRequestForm $form, User $reviewer, ?string $reviewerSignatureData = null): ConsumableRequestForm
     {
         $form->assertCanTransitionTo(ConsumableRequestFormState::Approved);
 
         $eventPayload = null;
 
-        $form = DB::transaction(function () use ($form, $reviewer, &$eventPayload): ConsumableRequestForm {
+        $form = DB::transaction(function () use ($form, $reviewer, &$eventPayload, $reviewerSignatureData): ConsumableRequestForm {
+            // 管理员签字校验 / 落库（必须在状态变更前，失败则事务回滚、库存不动）。
+            if (is_string($reviewerSignatureData) && trim($reviewerSignatureData) !== '') {
+                $signature = SignatureNormalizer::normalize($reviewerSignatureData);
+                if (! SignatureValidator::isValid($signature)) {
+                    throw new InvalidArgumentException('电子签名无效，请重新签名。');
+                }
+                $form->reviewer_signature_data = $signature;
+                $form->reviewer_signed_by = $reviewer->id;
+                $form->reviewer_signed_at = now();
+            } elseif (! $form->hasReviewerSignature()) {
+                throw new InvalidArgumentException('审批通过前请先完成管理员电子签字。');
+            }
+
             $form->status = ConsumableRequestFormState::Approved;
             $form->reviewed_by = $reviewer->id;
             $form->reviewed_at = now();
@@ -194,7 +214,18 @@ class ApproveConsumableRequestFormAction
 
         $employeeNumber = trim((string) $form->employee_number);
         if ($employeeNumber !== '') {
-            $updates['employee_num'] = $employeeNumber;
+            // users.employee_num 存在唯一约束：若申请单填写的工号已被「其他用户」占用，
+            // 强制回写会触发 1062 导致整个审批事务回滚、流程卡死。此时跳过工号回写（记日志），
+            // 其余档案字段（部门/地点/电话）仍正常同步，审批主流程不被阻断。
+            $occupiedByOther = User::withoutGlobalScope(CompanyableScope::class)
+                ->where('employee_num', $employeeNumber)
+                ->whereKeyNot($user->id)
+                ->exists();
+            if ($occupiedByOther) {
+                Log::warning("耗材申请单 #{$form->id} 终审：申请单员工号 {$employeeNumber} 已被其他用户占用，跳过档案工号回写以避免唯一约束冲突。");
+            } else {
+                $updates['employee_num'] = $employeeNumber;
+            }
         }
 
         $phone = trim((string) $form->phone);

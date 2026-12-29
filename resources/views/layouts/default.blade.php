@@ -271,11 +271,13 @@
                                 </li>
                             @endcan
 
-                            @can('admin')
+                            {{-- 旗子提醒：任意登录用户可见，各板块在 PendingApprovalService / 组件内按权限过滤，
+                                 非 admin 审批人也能看到自己的待办（deprecation 仍仅 admin，已在组件内 gate）。 --}}
+                            @auth
                                 @if ($snipeSettings->show_alerts_in_menu == '1')
                                     <livewire:alert-menu/>
                                 @endif
-                            @endcan
+                            @endauth
 
 
 
@@ -607,7 +609,8 @@
                             @if (Gate::allows('create', \App\Models\Asset::class)
                                 || Gate::allows('create', \App\Models\Accessory::class)
                                 || Gate::allows('create', \App\Models\Consumable::class)
-                                || Gate::allows('create', \App\Models\Component::class))
+                                || Gate::allows('create', \App\Models\Component::class)
+                                || Gate::allows('consumables.purchase.approve'))
                                 <li class="treeview{{ request()->is('approvals*') ? ' active' : '' }}">
                                     <a href="#">
                                         <x-icon type="checkmark" class="fa-fw"/>
@@ -631,14 +634,14 @@
                                                 </a>
                                             </li>
                                         @endcan
-                                        @can('create', \App\Models\Consumable::class)
+                                        @if (Gate::allows('create', \App\Models\Consumable::class) || Gate::allows('consumables.purchase.approve'))
                                             <li{!! request()->is('approvals/consumables') ? ' class="active" aria-current="page"' : '' !!}>
                                                 <a href="{{ route('approvals.consumables') }}">
                                                     <x-icon type="circle" class="text-grey fa-fw"/>
                                                     耗材
                                                 </a>
                                             </li>
-                                        @endcan
+                                        @endif
                                         @can('create', \App\Models\Component::class)
                                             <li{!! request()->is('approvals/components') ? ' class="active" aria-current="page"' : '' !!}>
                                                 <a href="{{ route('approvals.components') }}">

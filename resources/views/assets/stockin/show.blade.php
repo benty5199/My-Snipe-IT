@@ -8,7 +8,8 @@
 @php
     $status = $form->status;
     $isAwaiting = $status->isAwaitingAdmin();
-    $backRoute = $isApprover ? route('approvals.assets') : route('assets.stockin');
+    // 优先回到入口传入的 return_to（命名路由或同源 URL），否则按角色回退到对应列表
+    $backUrl = \App\Helpers\Helper::resolveReturnTo(request('return_to'), $isApprover ? 'approvals.assets' : 'assets.stockin');
 @endphp
 
 <div class="row">
@@ -18,7 +19,7 @@
             <span class="label label-{{ $status->color() }}">{{ $status->label() }}</span>
         </h2>
         <p class="text-muted">
-            <a href="{{ $backRoute }}">{{ $isApprover ? '返回审批列表' : '返回入库列表' }}</a>
+            <a href="{{ $backUrl }}">{{ $isApprover ? '返回审批列表' : '返回入库列表' }}</a>
         </p>
     </div>
 </div>

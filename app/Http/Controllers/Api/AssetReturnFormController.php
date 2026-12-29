@@ -16,6 +16,7 @@ use App\Models\Asset;
 use App\Models\AssetReturnForm;
 use App\Models\Company;
 use App\Models\User;
+use App\Support\SignatureNormalizer;
 use App\Support\SignatureValidator;
 use Exception;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -157,6 +158,8 @@ class AssetReturnFormController extends Controller
             return $this->forbidden();
         }
 
+        $asset_return_form->loadMissing('reviewerSigner:id,first_name,last_name');
+
         return response()->json(
             Helper::formatStandardApiResponse(
                 'success',
@@ -219,7 +222,10 @@ class AssetReturnFormController extends Controller
             'extra_note' => ['nullable', 'string', 'max:2000'],
         ]);
 
-        if (! SignatureValidator::isValid((string) $request->input('signature_data'))) {
+        // 统一压缩入库：签名体积上限由 SignatureNormalizer 统一控制（≤15KB）。
+        $signature = SignatureNormalizer::normalize((string) $request->input('signature_data'));
+
+        if (! SignatureValidator::isValid($signature)) {
             return response()->json(
                 Helper::formatStandardApiResponse('error', null, '签名格式非法或文件过大（上限 200KB，需 PNG/WEBP）。'),
                 422,
@@ -227,7 +233,7 @@ class AssetReturnFormController extends Controller
         }
 
         try {
-            $asset_return_form->signature_data = (string) $request->input('signature_data');
+            $asset_return_form->signature_data = (string) $signature;
             $asset_return_form->signed_at = now();
             if ($request->filled('extra_note')) {
                 $asset_return_form->extra_note = (string) $request->input('extra_note');
@@ -271,7 +277,13 @@ class AssetReturnFormController extends Controller
                     break;
 
                 case 'approve':
-                    ApproveAssetReturnFormAction::run($asset_return_form, $reviewer);
+                    // App 端原生画板签字随 approve 提交；Web 端已扫码预存则传空，Action 校验已存在。
+                    $sig = $request->input('reviewer_signature_data');
+                    ApproveAssetReturnFormAction::run(
+                        $asset_return_form,
+                        $reviewer,
+                        is_string($sig) ? $sig : null,
+                    );
                     break;
 
                 case 'return':

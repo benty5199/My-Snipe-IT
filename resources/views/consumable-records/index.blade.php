@@ -47,6 +47,7 @@
                         @endif
                     </h3>
                 </div>
+                @include('consumable-records._search_bar')
                 <div class="box-body table-responsive no-padding">
                     @if ($tab === 'requests')
                         @if ($requests->isEmpty())
@@ -94,15 +95,94 @@
                                 </tbody>
                             </table>
                         @endif
-                    @else
-                        <p class="text-muted" style="padding: 30px 15px; text-align: center;">
-                            该功能开发中，敬请期待。
-                        </p>
+                    @elseif ($tab === 'purchases')
+                        @if (! $purchases || $purchases->isEmpty())
+                            <p class="text-muted" style="padding: 30px 15px; text-align: center;">暂无采购记录。</p>
+                        @else
+                            <table class="table table-striped">
+                                <thead>
+                                    <tr>
+                                        <th>采购单号</th>
+                                        <th>申请人</th>
+                                        <th>明细行数</th>
+                                        <th>要货总量</th>
+                                        <th>已入库</th>
+                                        <th>状态</th>
+                                        <th>提交时间</th>
+                                        <th style="width: 90px;">操作</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach ($purchases as $p)
+                                        <tr>
+                                            <td>{{ $p->form_no }}</td>
+                                            <td>{{ optional($p->creator)->first_name }} {{ optional($p->creator)->last_name }}</td>
+                                            <td>{{ $p->items->count() }}</td>
+                                            <td>{{ $p->totalRequestedQty() }}</td>
+                                            <td>{{ $p->totalStockedQty() }}</td>
+                                            <td><span class="label label-{{ $p->status->color() }}">{{ $p->status->label() }}</span></td>
+                                            <td>{{ optional($p->created_at)->toDateTimeString() }}</td>
+                                            <td><a href="{{ route('consumables.purchase.show', $p) }}?return_to={{ urlencode(request()->fullUrl()) }}" class="btn btn-sm btn-default">查看</a></td>
+                                        </tr>
+                                    @endforeach
+                                </tbody>
+                            </table>
+                        @endif
+                    @elseif ($tab === 'stockins')
+                        @if (! $stockins || $stockins->isEmpty())
+                            <p class="text-muted" style="padding: 30px 15px; text-align: center;">暂无入库记录。</p>
+                        @else
+                            <table class="table table-striped">
+                                <thead>
+                                    <tr>
+                                        <th>采购单号</th>
+                                        <th>入库人</th>
+                                        <th>耗材名称</th>
+                                        <th>耗材分类</th>
+                                        <th>要货数量</th>
+                                        <th>实际入库数量</th>
+                                        <th>入库时间</th>
+                                        <th style="width: 90px;">操作</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach ($stockins as $row)
+                                        @php
+                                            $order = $row->order;
+                                            $receiver = $order ? $order->receiverSigner : null;
+                                        @endphp
+                                        <tr>
+                                            <td>
+                                                @if ($order)
+                                                    <a href="{{ route('consumables.purchase.show', $order) }}?return_to={{ urlencode(request()->fullUrl()) }}">{{ $order->form_no }}</a>
+                                                @else
+                                                    -
+                                                @endif
+                                            </td>
+                                            <td>{{ $receiver ? trim(($receiver->first_name ?? '').' '.($receiver->last_name ?? '')) : '-' }}</td>
+                                            <td>{{ $row->consumable_name ?: '-' }}</td>
+                                            <td>{{ $row->category_name ?: '-' }}</td>
+                                            <td>{{ $row->requested_qty }}</td>
+                                            <td>{{ $row->stocked_qty }}</td>
+                                            <td>{{ optional($row->stocked_at)->toDateTimeString() ?: '-' }}</td>
+                                            <td>
+                                                @if ($order)
+                                                    <a href="{{ route('consumables.purchase.show', $order) }}?return_to={{ urlencode(request()->fullUrl()) }}" class="btn btn-sm btn-default">查看</a>
+                                                @endif
+                                            </td>
+                                        </tr>
+                                    @endforeach
+                                </tbody>
+                            </table>
+                        @endif
                     @endif
                 </div>
-                @if ($tab === 'requests' && ! $requests->isEmpty())
+                @php
+                    $paginator = $tab === 'requests' ? $requests : ($tab === 'purchases' ? $purchases : $stockins);
+                @endphp
+                @if ($paginator && $paginator->hasPages())
                     <div class="box-footer">
-                        {{ $requests->links() }}
+                        {{ $paginator->links() }}
                     </div>
                 @endif
             </div>

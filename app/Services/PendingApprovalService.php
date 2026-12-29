@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Enums\AssetRequestFormState;
 use App\Enums\AssetReturnFormState;
 use App\Enums\AssetStockInFormState;
+use App\Enums\ConsumablePurchaseOrderState;
 use App\Enums\ConsumableRequestFormState;
 use App\Models\Asset;
 use App\Models\AssetRequestForm;
@@ -12,6 +13,7 @@ use App\Models\AssetReturnForm;
 use App\Models\AssetStockInForm;
 use App\Models\Company;
 use App\Models\Consumable;
+use App\Models\ConsumablePurchaseOrder;
 use App\Models\ConsumableRequestForm;
 use App\Models\User;
 
@@ -61,6 +63,26 @@ class PendingApprovalService
                     'label' => '耗材审批',
                     'count' => $count,
                     'route' => route('approvals.consumables'),
+                ];
+            }
+        }
+
+        // 耗材采购审批：采购单待主管审批 / 入库待审批 / 入库差异待确认。
+        // 权限与状态口径与 Approvals\ApprovalController::consumables() 保持一致。
+        if ($user->can('consumables.purchase.approve')) {
+            $count = Company::scopeCompanyables(ConsumablePurchaseOrder::query())
+                ->whereIn('status', [
+                    ConsumablePurchaseOrderState::Submitted->value,
+                    ConsumablePurchaseOrderState::StockInSubmitted->value,
+                    ConsumablePurchaseOrderState::Discrepancy->value,
+                ])
+                ->count();
+
+            if ($count > 0) {
+                $sections[] = [
+                    'label' => '耗材采购审批',
+                    'count' => $count,
+                    'route' => route('approvals.consumables').'#consumable-purchase-pending',
                 ];
             }
         }

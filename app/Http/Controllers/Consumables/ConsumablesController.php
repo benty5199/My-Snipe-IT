@@ -102,6 +102,11 @@ class ConsumablesController extends Controller
         // supplier on the create form; editable afterwards.
         $consumable->default_supplier_id = $request->input('default_supplier_id', $request->input('supplier_id'));
 
+        // 档案默认单价（不含税）与税率：耗材报表成本统计的数据源。
+        // 创建表单里的「单价」同时作为首笔采购订单的价格（enrichInitialOrderFromRequest）。
+        $consumable->default_purchase_cost = $request->filled('purchase_cost') ? (float) $request->input('purchase_cost') : null;
+        $consumable->tax_rate = $request->filled('tax_rate') ? (float) $request->input('tax_rate') : null;
+
         if ($request->has('use_cloned_image')) {
             $cloned_model_img = Consumable::select('image')->find($request->input('clone_image_from_id'));
             if ($cloned_model_img) {
@@ -190,6 +195,10 @@ class ConsumablesController extends Controller
         // default_supplier_id remains editable — see accessory update
         // controller for the parent-as-template rationale.
         $consumable->default_supplier_id = $request->input('default_supplier_id');
+
+        // 档案默认单价（不含税）与税率：可随时修改，供耗材报表换算含税/不含税成本。
+        $consumable->default_purchase_cost = $request->filled('default_purchase_cost') ? (float) $request->input('default_purchase_cost') : null;
+        $consumable->tax_rate = $request->filled('tax_rate') ? (float) $request->input('tax_rate') : null;
         $consumable->notes = $request->input('notes');
         // Unchecked checkbox is omitted from the POST body; coerce
         // absence to false so unchecking really turns the flag off.

@@ -23,8 +23,12 @@ use App\Actions\ConsumableRequestForm\ViewConsumableRequestFormAction;
 use App\Enums\AssetRequestFormState;
 use App\Enums\AssetReturnFormState;
 use App\Enums\AssetStockInFormState;
+use App\Enums\ConsumablePurchaseOrderState;
 use App\Enums\ConsumableRequestFormState;
 use App\Exceptions\InvalidAssetFormTransition;
+use App\Http\Controllers\Assets\AssetRequestFormMobileSignatureController;
+use App\Http\Controllers\Assets\AssetReturnFormMobileSignatureController;
+use App\Http\Controllers\Consumables\ConsumableRequestMobileSignatureController;
 use App\Http\Controllers\Controller;
 use App\Models\Accessory;
 use App\Models\Asset;
@@ -34,10 +38,13 @@ use App\Models\AssetStockInForm;
 use App\Models\Company;
 use App\Models\Component;
 use App\Models\Consumable;
+use App\Models\ConsumablePurchaseOrder;
 use App\Models\ConsumableRequestForm;
+use App\Support\QrCode;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\URL;
 use InvalidArgumentException;
 
 /**
@@ -138,38 +145,87 @@ class ApprovalController extends Controller
     }
 
     /**
-     * 耗材审批：耗材申请单待办与最近处理记录。
+     * 耗材审批：耗材领用申请单 + 耗材采购申请单的待办与最近处理记录。
+     *
+     * 准入放宽：拥有耗材领用审批权限（consumables.create）或耗材采购审批权限
+     * （consumables.purchase.approve）任一即可进入本页，对应区块按权限展示。
      */
     public function consumables(): View
     {
-        $this->ensureCanApprove(Consumable::class);
+        $canRequestApprove = auth()->user()->can('create', Consumable::class);
+        $canPurchaseApprove = auth()->user()->can('consumables.purchase.approve');
+        if (! $canRequestApprove && ! $canPurchaseApprove) {
+            abort(403);
+        }
 
-        // 待处理：已提交 / 已查看 / 已分配 / 已签字
-        $pending = Company::scopeCompanyables(ConsumableRequestForm::query())
-            ->whereIn('status', [
-                ConsumableRequestFormState::Submitted->value,
-                ConsumableRequestFormState::Viewed->value,
-                ConsumableRequestFormState::Assigned->value,
-                ConsumableRequestFormState::Signed->value,
-                ConsumableRequestFormState::Returned->value,
-            ])
-            ->with(['user', 'requestedCategory'])
-            ->orderBy('created_at')
-            ->get();
+        // 领用申请单：待处理 / 最近处理
+        $pending = collect();
+        $handled = collect();
+        if ($canRequestApprove) {
+            // 待处理：已提交 / 已查看 / 已分配 / 已签字
+            $pending = Company::scopeCompanyables(ConsumableRequestForm::query())
+                ->whereIn('status', [
+                    ConsumableRequestFormState::Submitted->value,
+                    ConsumableRequestFormState::Viewed->value,
+                    ConsumableRequestFormState::Assigned->value,
+                    ConsumableRequestFormState::Signed->value,
+                    ConsumableRequestFormState::Returned->value,
+                ])
+                ->with(['user', 'requestedCategory'])
+                ->orderBy('created_at')
+                ->get();
 
-        // 最近处理：已发放 / 已拒绝；退回修改中的单据仍在待处理列表，可拒绝关闭。
-        $handled = Company::scopeCompanyables(ConsumableRequestForm::query())
+            // 最近处理：已发放 / 已拒绝；退回修改中的单据仍在待处理列表，可拒绝关闭。
+            $handled = Company::scopeCompanyables(ConsumableRequestForm::query())
+                ->whereIn('status', [
+                    ConsumableRequestFormState::Approved->value,
+                    ConsumableRequestFormState::Rejected->value,
+                ])
+                ->with(['user', 'requestedCategory', 'reviewer'])
+                ->orderByDesc('reviewed_at')
+                ->orderByDesc('created_at')
+                ->limit(50)
+                ->get();
+        }
+
+        // 耗材采购申请单：待主管领导审批（已提交 / 入库申请待审批 / 入库差异待确认）
+        $purchasePending = Company::scopeCompanyables(ConsumablePurchaseOrder::query())
             ->whereIn('status', [
-                ConsumableRequestFormState::Approved->value,
-                ConsumableRequestFormState::Rejected->value,
+                ConsumablePurchaseOrderState::Submitted->value,
+                ConsumablePurchaseOrderState::StockInSubmitted->value,
+                ConsumablePurchaseOrderState::Discrepancy->value,
             ])
-            ->with(['user', 'requestedCategory', 'reviewer'])
-            ->orderByDesc('reviewed_at')
+            ->with('creator:id,first_name,last_name,username')
             ->orderByDesc('created_at')
-            ->limit(50)
+            ->limit(20)
             ->get();
 
-        return view('approvals.consumables', compact('pending', 'handled'));
+        // 最近处理：主管领导已经手的采购单。
+        //   - 终态：已完成 / 已驳回 / 已退回（采购阶段退回）；
+        //   - 进行中：已审批（待入库）leader_approved——含部分入库后等待下一批、
+        //     以及入库申请被退回后待管理员重提（stockin_returned_at 非空）。
+        // 这样主管审批过的在途单不会从视野消失，直到全部完结或进入终态。
+        // 待主管立即处理的 submitted / stockin_submitted / discrepancy 在上方「待处理」。
+        $purchaseHandled = Company::scopeCompanyables(ConsumablePurchaseOrder::query())
+            ->whereIn('status', [
+                ConsumablePurchaseOrderState::Completed->value,
+                ConsumablePurchaseOrderState::Rejected->value,
+                ConsumablePurchaseOrderState::Returned->value,
+                ConsumablePurchaseOrderState::LeaderApproved->value,
+            ])
+            ->with('creator:id,first_name,last_name,username')
+            ->orderByDesc('updated_at')
+            ->limit(10)
+            ->get();
+
+        return view('approvals.consumables', compact(
+            'pending',
+            'handled',
+            'canRequestApprove',
+            'canPurchaseApprove',
+            'purchasePending',
+            'purchaseHandled'
+        ));
     }
 
     public function components(): View
@@ -225,7 +281,7 @@ class ApprovalController extends Controller
             return back()->with('error', $e->getMessage());
         }
 
-        return back()->with('success', '申请单操作已完成。');
+        return $this->redirectToDetail('approvals.request-forms.show', ['asset_request_form' => $asset_request_form], $request, '申请单操作已完成。');
     }
 
     /**
@@ -271,11 +327,50 @@ class ApprovalController extends Controller
                 ->get(['id', 'asset_tag', 'serial', 'model_id']);
         }
 
+        $asset_request_form->load('reviewerSigner:id,first_name,last_name,username');
+
+        // 管理员扫码签字：仅审批人 + 待终审（signed）状态展示二维码；签完回写后通过按钮可用。
+        $canReviewerApprove = $isApprover && $asset_request_form->status === AssetRequestFormState::Signed;
+        $reviewerMobileSignQr = null;
+        $reviewerSignPollUrl = null;
+        $reviewerSigningExpiry = null;
+        if ($canReviewerApprove) {
+            $expiry = now()->addHours(AssetRequestFormMobileSignatureController::EXPIRY_HOURS);
+            $params = ['asset_request_form' => $asset_request_form, 'approver' => $user->id];
+            $signShowUrl = URL::temporarySignedRoute('assets.request.mobile-sign.show', $expiry, $params);
+            $reviewerMobileSignQr = $this->responsiveQrSvg($signShowUrl);
+            $reviewerSignPollUrl = URL::temporarySignedRoute('assets.request.mobile-sign.status', $expiry, $params);
+            $reviewerSigningExpiry = $expiry;
+        }
+        $reviewerHasSignature = $asset_request_form->hasReviewerSignature();
+
         return view('approvals.request-form', [
             'form' => $asset_request_form,
             'assignable' => $assignable,
             'isApprover' => $isApprover,
+            'canReviewerApprove' => $canReviewerApprove,
+            'reviewerMobileSignQr' => $reviewerMobileSignQr,
+            'reviewerHasSignature' => $reviewerHasSignature,
+            'reviewerSignPollUrl' => $reviewerSignPollUrl,
+            'reviewerSigningExpiry' => $reviewerSigningExpiry,
+            'reviewerSignPolling' => $canReviewerApprove && ! $reviewerHasSignature,
         ]);
+    }
+
+    /**
+     * 生成宽度自适应的二维码 SVG（内联 max-width/height）。
+     *
+     * 放在控制器而非 Blade 的 @php 块里：Blade 中嵌套 @php 会干扰
+     * Livewire 的编译注入，导致编译产物出现未配对的 endif。
+     */
+    private function responsiveQrSvg(string $url): string
+    {
+        return preg_replace(
+            '/<svg\b/i',
+            '<svg style="max-width:100%;height:auto;display:block;"',
+            QrCode::svg($url),
+            1,
+        );
     }
 
     /**
@@ -305,9 +400,32 @@ class ApprovalController extends Controller
             }
         }
 
+        $asset_return_form->load('reviewerSigner:id,first_name,last_name,username');
+
+        // 退还单无独立「已签字」状态，终审环节即「已查看（待核准）」：仅审批人 + viewed 展示二维码。
+        $canReviewerApprove = $isApprover && $asset_return_form->status === AssetReturnFormState::Viewed;
+        $reviewerMobileSignQr = null;
+        $reviewerSignPollUrl = null;
+        $reviewerSigningExpiry = null;
+        if ($canReviewerApprove) {
+            $expiry = now()->addHours(AssetReturnFormMobileSignatureController::EXPIRY_HOURS);
+            $params = ['asset_return_form' => $asset_return_form, 'approver' => $user->id];
+            $signShowUrl = URL::temporarySignedRoute('assets.return.mobile-sign.show', $expiry, $params);
+            $reviewerMobileSignQr = $this->responsiveQrSvg($signShowUrl);
+            $reviewerSignPollUrl = URL::temporarySignedRoute('assets.return.mobile-sign.status', $expiry, $params);
+            $reviewerSigningExpiry = $expiry;
+        }
+        $reviewerHasSignature = $asset_return_form->hasReviewerSignature();
+
         return view('approvals.return-form', [
             'form' => $asset_return_form,
             'isApprover' => $isApprover,
+            'canReviewerApprove' => $canReviewerApprove,
+            'reviewerMobileSignQr' => $reviewerMobileSignQr,
+            'reviewerHasSignature' => $reviewerHasSignature,
+            'reviewerSignPollUrl' => $reviewerSignPollUrl,
+            'reviewerSigningExpiry' => $reviewerSigningExpiry,
+            'reviewerSignPolling' => $canReviewerApprove && ! $reviewerHasSignature,
         ]);
     }
 
@@ -351,7 +469,7 @@ class ApprovalController extends Controller
             return back()->with('error', $e->getMessage());
         }
 
-        return back()->with('success', '退还单操作已完成。');
+        return $this->redirectToDetail('approvals.return-forms.show', ['asset_return_form' => $asset_return_form], $request, '退还单操作已完成。');
     }
 
     /**
@@ -383,7 +501,7 @@ class ApprovalController extends Controller
         }
 
         $consumable_request_form->refresh();
-        $consumable_request_form->load(['user', 'requestedCategory', 'assignedConsumable', 'reviewer']);
+        $consumable_request_form->load(['user', 'requestedCategory', 'assignedConsumable', 'reviewer', 'reviewerSigner:id,first_name,last_name,username']);
 
         // 分配耗材型号下拉：仅取申请耗材类型（requested_category_id）下的耗材（consumables.name）
         $consumables = collect();
@@ -396,10 +514,27 @@ class ApprovalController extends Controller
                 ->get(['id', 'name']);
         }
 
+        // 管理员扫码签字：仅审批人 + 待终审（signed）状态展示二维码；签完回写后通过按钮可用。
+        $canReviewerApprove = $isApprover && $consumable_request_form->status === ConsumableRequestFormState::Signed;
+        $reviewerMobileSignQr = null;
+        $reviewerSignPollUrl = null;
+        if ($canReviewerApprove) {
+            $expiry = now()->addHours(ConsumableRequestMobileSignatureController::EXPIRY_HOURS);
+            $params = ['consumable_request_form' => $consumable_request_form, 'approver' => $user->id];
+            $signShowUrl = URL::temporarySignedRoute('consumables.request.mobile-sign.show', $expiry, $params);
+            $reviewerMobileSignQr = QrCode::svg($signShowUrl);
+            $reviewerSignPollUrl = URL::temporarySignedRoute('consumables.request.mobile-sign.status', $expiry, $params);
+        }
+
         return view('approvals.consumable-request-form-detail', [
             'form' => $consumable_request_form,
             'consumables' => $consumables,
             'isApprover' => $isApprover,
+            'canReviewerApprove' => $canReviewerApprove,
+            'reviewerMobileSignQr' => $reviewerMobileSignQr,
+            'reviewerHasSignature' => $consumable_request_form->hasReviewerSignature(),
+            'reviewerSignPollUrl' => $reviewerSignPollUrl,
+            'reviewerSignPolling' => $canReviewerApprove && ! $consumable_request_form->hasReviewerSignature(),
         ]);
     }
 
@@ -476,7 +611,7 @@ class ApprovalController extends Controller
             return back()->with('error', $e->getMessage());
         }
 
-        return back()->with('success', $message);
+        return $this->redirectToDetail('approvals.consumable-request-forms.show', ['consumable_request_form' => $consumable_request_form], $request, $message);
     }
 
     /**
@@ -563,7 +698,24 @@ class ApprovalController extends Controller
             return back()->with('error', $e->getMessage());
         }
 
-        return back()->with('success', $message);
+        return $this->redirectToDetail('approvals.asset-stockins.show', ['asset_stock_in_form' => $asset_stock_in_form], $request, $message);
+    }
+
+    /**
+     * 审批操作成功后跳回详情页，并原样透传 return_to，
+     * 确保详情页「返回列表」回到进入时的来源页（如审批中心），而不是导航条一级目录。
+     * return_to 合法性由详情页的 Helper::resolveReturnTo 兜底（防开放重定向）。
+     *
+     * @param  array<string, mixed>  $routeParams
+     */
+    private function redirectToDetail(string $route, array $routeParams, Request $request, string $successMessage): RedirectResponse
+    {
+        $returnTo = $request->input('return_to');
+        if (is_string($returnTo) && $returnTo !== '') {
+            $routeParams['return_to'] = $returnTo;
+        }
+
+        return redirect()->route($route, $routeParams)->with('success', $successMessage);
     }
 
     private function placeholder(string $title): View

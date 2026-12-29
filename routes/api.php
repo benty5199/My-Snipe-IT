@@ -3,7 +3,6 @@
 use App\Helpers\Helper;
 use App\Http\Controllers\Api;
 use Illuminate\Support\Facades\Route;
-use Laravel\Passport\Client;
 
 /*
 |--------------------------------------------------------------------------
@@ -28,16 +27,10 @@ Route::group(['prefix' => 'v1', 'middleware' => ['api', 'api-throttle:api']], fu
     });
 
     Route::withoutMiddleware(['api'])->get('/client', function () {
-        $client = Client::firstOrCreate(
-            ['redirect' => 'com.grokability.snipeitmobile://home'],
-            [
-                'name' => 'Snipe-IT Mobile App',
-                'user_id' => null,
-                'secret' => '',
-                'personal_access_client' => false,
-                'password_client' => false,
-                'revoked' => false,
-            ]);
+        // Idempotently provision (create / restore) the public PKCE client
+        // the mobile app needs to log in. Centralized in the Action so the
+        // route, the artisan command and the admin settings button stay in sync.
+        $client = \App\Actions\OAuth\ProvisionMobileOAuthClientAction::run()['client'];
 
         return response()->json([
             'client_id' => $client->id,
@@ -157,6 +150,32 @@ Route::group(['prefix' => 'v1', 'middleware' => ['api', 'api-throttle:api']], fu
     Route::post('consumable-request-forms/{consumable_request_form}/review', [Api\ConsumableRequestFormController::class, 'review'])
         ->name('api.consumable-request-forms.review');
 
+    // 耗材采购入库（App）：采购到货登记 + 采购/入库审批，复用 Web Action 层。固定路径注册在 {id} 之前。
+    Route::get('consumable-purchases/pending-count', [Api\ConsumablePurchaseController::class, 'pendingCount'])
+        ->name('api.consumable-purchases.pending-count');
+    Route::get('consumable-purchases/stockin-count', [Api\ConsumablePurchaseController::class, 'stockinCount'])
+        ->name('api.consumable-purchases.stockin-count');
+    Route::get('consumable-purchases', [Api\ConsumablePurchaseController::class, 'index'])
+        ->name('api.consumable-purchases.index');
+    Route::get('consumable-purchases/{consumable_purchase}', [Api\ConsumablePurchaseController::class, 'show'])
+        ->name('api.consumable-purchases.show');
+    Route::post('consumable-purchases/{consumable_purchase}/stockin', [Api\ConsumablePurchaseController::class, 'submitStockIn'])
+        ->name('api.consumable-purchases.stockin');
+    Route::get('consumable-purchases/{consumable_purchase}/receiver-signature-status', [Api\ConsumablePurchaseController::class, 'receiverSignatureStatus'])
+        ->name('api.consumable-purchases.receiver-signature-status');
+    Route::post('consumable-purchases/{consumable_purchase}/leader-approve', [Api\ConsumablePurchaseController::class, 'leaderApprove'])
+        ->name('api.consumable-purchases.leader-approve');
+    Route::post('consumable-purchases/{consumable_purchase}/leader-return', [Api\ConsumablePurchaseController::class, 'leaderReturn'])
+        ->name('api.consumable-purchases.leader-return');
+    Route::post('consumable-purchases/{consumable_purchase}/leader-reject', [Api\ConsumablePurchaseController::class, 'leaderReject'])
+        ->name('api.consumable-purchases.leader-reject');
+    Route::get('consumable-purchases/{consumable_purchase}/leader-signature-status', [Api\ConsumablePurchaseController::class, 'leaderSignatureStatus'])
+        ->name('api.consumable-purchases.leader-signature-status');
+    Route::post('consumable-purchases/{consumable_purchase}/approve-stockin', [Api\ConsumablePurchaseController::class, 'approveStockIn'])
+        ->name('api.consumable-purchases.approve-stockin');
+    Route::post('consumable-purchases/{consumable_purchase}/return-stockin', [Api\ConsumablePurchaseController::class, 'returnStockIn'])
+        ->name('api.consumable-purchases.return-stockin');
+
     // ARF: 资产退还单（表单式）。固定路径必须注册在 {id} 之前。
     Route::get('asset-return-forms/returnable-assets', [Api\AssetReturnFormController::class, 'returnableAssets'])
         ->name('api.asset-return-forms.returnable-assets');
@@ -176,6 +195,14 @@ Route::group(['prefix' => 'v1', 'middleware' => ['api', 'api-throttle:api']], fu
         ->name('api.asset-return-forms.submit');
     Route::post('asset-return-forms/{asset_return_form}/review', [Api\AssetReturnFormController::class, 'review'])
         ->name('api.asset-return-forms.review');
+
+    // ASIF: 资产入库申请单（App 端审批）。固定路径必须注册在 {id} 之前。
+    Route::get('asset-stock-in-forms/pending', [Api\AssetStockInFormController::class, 'pending'])
+        ->name('api.asset-stock-in-forms.pending');
+    Route::get('asset-stock-in-forms/{asset_stock_in_form}', [Api\AssetStockInFormController::class, 'show'])
+        ->name('api.asset-stock-in-forms.show');
+    Route::post('asset-stock-in-forms/{asset_stock_in_form}/review', [Api\AssetStockInFormController::class, 'review'])
+        ->name('api.asset-stock-in-forms.review');
 
     Route::post('asset-creation-submissions', [Api\AssetCreationSubmissionsController::class, 'store'])
         ->name('api.asset-creation-submissions.store');

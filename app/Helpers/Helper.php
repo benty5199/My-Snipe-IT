@@ -824,7 +824,7 @@ class Helper
         $deprecations = [
             'ms_teams_deprecated' => [
                 'check' => ! Str::contains(Setting::getSettings()->webhook_endpoint, 'workflows') && (Setting::getSettings()->webhook_selected === 'microsoft'),
-                'message' => 'The Microsoft Teams webhook URL being used will be deprecated Dec 31st, 2025. <a class="btn btn-primary" href="' . route('settings.integrations.index') . '">Change webhook endpoint</a>'],
+                'message' => 'The Microsoft Teams webhook URL being used will be deprecated Dec 31st, 2025. <a class="btn btn-primary" href="'.route('settings.integrations.index').'">Change webhook endpoint</a>'],
         ];
 
         // if item of concern is being used and its being used with the deprecated values return the notification array.
@@ -1830,7 +1830,7 @@ class Helper
 
         // Reject scheme-only URLs with no authority (e.g. "https:evil.com",
         // "https:/evil.com", "http:@evil.com").
-        if (isset($parts['scheme']) && !isset($parts['host'])) {
+        if (isset($parts['scheme']) && ! isset($parts['host'])) {
             return null;
         }
 
@@ -1842,6 +1842,66 @@ class Helper
         }
 
         return $url;
+    }
+
+    /**
+     * 解析详情页「返回列表」的 return_to 目标。
+     *
+     * return_to 支持两种合法值（由入口链接附带）：
+     *   1. 命名路由（如 'approvals.consumables'）—— 经 Route::has 校验后转 route()；
+     *   2. 本站同源完整 URL —— 经 sameOriginUrl 严格校验且带 host 后原样返回（防开放重定向）。
+     * 二者皆不满足时回退到 $fallbackRoute（通常是该记录的默认列表总表）。
+     *
+     * 所有审批记录详情页的「返回列表」按钮都应通过本方法解析，确保从审批中心等入口
+     * 进入后能回到进入时的前一级目录，而不是回退到导航条一级目录。
+     *
+     * @param  string|null  $returnTo  入口传入的 return_to（命名路由或同源 URL）
+     * @param  string  $fallbackRoute  回退用的命名路由
+     * @param  array<string,mixed>  $fallbackParams  回退路由参数
+     */
+    public static function resolveReturnTo(?string $returnTo, string $fallbackRoute, array $fallbackParams = []): string
+    {
+        if ($returnTo !== null && $returnTo !== '') {
+            // 命名路由优先：审批中心等入口传的是路由名（如 approvals.consumables）。
+            if (\Illuminate\Support\Facades\Route::has($returnTo)) {
+                return route($returnTo);
+            }
+            // 同源完整 URL：复用 sameOriginUrl 防开放重定向。
+            // sameOriginUrl 会放行无 host 的相对路径/裸字符串，但 return_to 入口只传
+            // 完整 URL（route()/fullUrl()），故这里要求必须带 host，避免拼错的路由名
+            // 或无效字符串被误当作相对路径放行。
+            $safe = self::sameOriginUrl($returnTo);
+            if ($safe !== null && parse_url($safe, PHP_URL_HOST) !== null) {
+                return $safe;
+            }
+        }
+
+        return route($fallbackRoute, $fallbackParams);
+    }
+
+    /**
+     * 生成透传给子页面/子表单的 return_to query 字符串。
+     *
+     * 仅当 $returnTo 是合法命名路由（Route::has）或同源完整 URL（带 host）时，
+     * 返回 '?return_to=<urlencoded>'；否则返回空串。这样外站/无效 URL 不会出现在
+     * 页面 HTML 中（防钓鱼、防开放重定向），同时合法的命名路由 return_to 能继续向下透传。
+     */
+    public static function returnToQuery(?string $returnTo): string
+    {
+        if ($returnTo === null || $returnTo === '') {
+            return '';
+        }
+
+        if (\Illuminate\Support\Facades\Route::has($returnTo)) {
+            return '?return_to='.urlencode($returnTo);
+        }
+
+        $safe = self::sameOriginUrl($returnTo);
+        if ($safe !== null && parse_url($safe, PHP_URL_HOST) !== null) {
+            return '?return_to='.urlencode($returnTo);
+        }
+
+        return '';
     }
 
     /**

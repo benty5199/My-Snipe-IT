@@ -87,12 +87,12 @@ class PureAppUserWebAccess
             return $next($request);
         }
 
-        // Same 403 surface the existing authorize middleware uses, so
-        // pure App users see the standard forbidden page on any
-        // business Web URL they hand-craft.
-        return response()->view('layouts/basic', [
-            'content' => view('errors/403'),
-        ], 403);
+        // A pure App user reached a business Web URL: tell them clearly that
+        // this account is App-only and offer a one-click sign-out back to the
+        // login page, instead of the bare 403 page that left them stranded.
+        // The view extends layouts/basic itself (that layout renders
+        // @yield('content'), not a $content variable).
+        return response()->view('errors/pure-app-user', [], 403);
     }
 
     /**
