@@ -118,10 +118,9 @@ opencode.json
 # 远程部署/调试日志与上传包
 /storage/logs/remote/
 *.tar.gz
-# Android 签名与构建产物
+# Android 签名与构建中间产物（APK 安装包需随仓库分发，故不忽略，见 docs/安装部署指南.md 2.9）
 *.jks
 *.keystore
-*.apk
 *.aab
 /android/.gradle/
 /android/build/
