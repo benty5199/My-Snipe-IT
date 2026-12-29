@@ -11,8 +11,8 @@ android {
         applicationId = "com.grokability.snipeitmobile"
         minSdk = 24
         targetSdk = 34
-        versionCode = 32
-        versionName = "0.4.29"
+        versionCode = 51
+        versionName = "0.4.48"
         manifestPlaceholders["appAuthRedirectScheme"] = "com.grokability.snipeitmobile"
     }
 
