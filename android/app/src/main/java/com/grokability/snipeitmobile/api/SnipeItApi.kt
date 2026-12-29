@@ -402,6 +402,41 @@ object SnipeItApi {
     fun reviewConsumableRequestForm(baseUrl: String, accessToken: String, id: Int, jsonBody: String): ApiResult =
         requestJson("POST", baseUrl, "/api/v1/consumable-request-forms/$id/review", accessToken, jsonBody)
 
+    // ---- CPO: 耗材采购单与入库审批 ----
+
+    /** 审批侧待办数量（耗材申请单）。 */
+    fun getConsumableRequestPendingCount(baseUrl: String, accessToken: String): ApiResult =
+        requestJson("GET", baseUrl, "/api/v1/consumable-request-forms/pending-count", accessToken)
+
+    /** 审批侧待办数量（耗材采购单）。 */
+    fun getConsumablePurchasePendingCount(baseUrl: String, accessToken: String): ApiResult =
+        requestJson("GET", baseUrl, "/api/v1/consumable-purchases/pending-count", accessToken)
+
+    /** scope=pending 为待我审批，scope=stockin 为待我确认入库。 */
+    fun listConsumablePurchases(baseUrl: String, accessToken: String, scope: String): ApiResult =
+        requestJson("GET", baseUrl, "/api/v1/consumable-purchases?scope=$scope", accessToken)
+
+    fun getConsumablePurchase(baseUrl: String, accessToken: String, id: Int): ApiResult =
+        requestJson("GET", baseUrl, "/api/v1/consumable-purchases/$id", accessToken)
+
+    fun approveConsumablePurchase(baseUrl: String, accessToken: String, id: Int, jsonBody: String): ApiResult =
+        requestJson("POST", baseUrl, "/api/v1/consumable-purchases/$id/leader-approve", accessToken, jsonBody)
+
+    fun returnConsumablePurchase(baseUrl: String, accessToken: String, id: Int, jsonBody: String): ApiResult =
+        requestJson("POST", baseUrl, "/api/v1/consumable-purchases/$id/leader-return", accessToken, jsonBody)
+
+    fun rejectConsumablePurchase(baseUrl: String, accessToken: String, id: Int, jsonBody: String): ApiResult =
+        requestJson("POST", baseUrl, "/api/v1/consumable-purchases/$id/leader-reject", accessToken, jsonBody)
+
+    fun approveConsumableStockIn(baseUrl: String, accessToken: String, id: Int, jsonBody: String): ApiResult =
+        requestJson("POST", baseUrl, "/api/v1/consumable-purchases/$id/approve-stockin", accessToken, jsonBody)
+
+    fun returnConsumableStockIn(baseUrl: String, accessToken: String, id: Int, jsonBody: String): ApiResult =
+        requestJson("POST", baseUrl, "/api/v1/consumable-purchases/$id/return-stockin", accessToken, jsonBody)
+
+    fun submitConsumableStockIn(baseUrl: String, accessToken: String, id: Int, jsonBody: String): ApiResult =
+        requestJson("POST", baseUrl, "/api/v1/consumable-purchases/$id/stockin", accessToken, jsonBody)
+
     // ---- ARF: 资产退还单（表单式） ----
 
     fun listAssetReturnForms(baseUrl: String, accessToken: String, status: String? = null): ApiResult {
