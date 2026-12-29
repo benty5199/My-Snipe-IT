@@ -122,6 +122,9 @@ opencode.json
 *.jks
 *.keystore
 *.aab
+# 签名口令与私钥目录（绝不入库，模板见 android/keystore.properties.example）
+/android/keystore.properties
+/android/keystore/
 /android/.gradle/
 /android/build/
 /android/app/build/
