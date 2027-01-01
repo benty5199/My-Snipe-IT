@@ -212,15 +212,6 @@ class ConsumablePresenter extends Presenter
                 'title' => trans('general.updated_at'),
                 'formatter' => 'dateDisplayFormatter',
             ], [
-                'field' => 'change',
-                'scope' => 'col',
-                'searchable' => false,
-                'sortable' => false,
-                'visible' => true,
-                'title' => trans('general.change'),
-                'formatter' => 'consumablesInOutFormatter',
-                'printIgnore' => true,
-            ], [
                 'field' => 'actions',
                 'scope' => 'col',
                 'searchable' => false,
