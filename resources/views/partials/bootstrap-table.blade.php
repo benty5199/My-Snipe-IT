@@ -2606,9 +2606,15 @@
                 actions += '<a href="{{ config('app.url') }}/hardware/create?model_id=' + row.id + '" class="actions btn btn-sm btn-info hidden-print" data-tooltip="true" title="{{ trans('general.new_asset') }}"><x-icon type="plus" class="fa-fw" /><span class="sr-only">{{ trans('general.new_asset') }}</span></a>&nbsp;';
             }
 
-            // 耗材列表：把「记录」入口并入操作列最前，与克隆/编辑/删除共用
-            // 同一套 &nbsp; 间距与 .asset-row-actions 样式，按钮间距保持统一。
-            if (owner_name === 'consumables') {
+            // 资产 / 耗材列表：把「记录」入口并入操作列最前，与克隆/盘点/编辑/删除
+            // 共用同一套 &nbsp; 间距与 .asset-row-actions 样式，按钮间距保持统一。
+            if (owner_name === 'hardware') {
+                actions += '<a href="{{ config('app.url') }}/asset-records/' + row.id + '"'
+                    + ' class="actions btn btn-sm bg-teal hidden-print"'
+                    + ' data-tooltip="true" title="申请/退还记录">'
+                    + '<i class="fas fa-clipboard-list fa-fw" aria-hidden="true"></i>'
+                    + '<span class="sr-only">记录</span></a>&nbsp;';
+            } else if (owner_name === 'consumables') {
                 actions += '<a href="{{ config('app.url') }}/consumable-records?tab=requests&consumable_id=' + row.id + '"'
                     + ' class="actions btn btn-sm bg-teal hidden-print"'
                     + ' data-tooltip="true" title="记录">'
@@ -3203,16 +3209,10 @@
 
             }
 
-            // 资产 / 配件列表：在签出/签入按钮后追加「记录」入口
+            // 配件列表：在签出/签入按钮后追加「记录」入口
             // 与其余操作按钮共用 .asset-row-actions 样式，图标尺寸保持一致
-            // （耗材的「记录」入口已并入操作列，见 genericActionsFormatter）
-            if (destination === 'hardware') {
-                button += ' <a href="{{ config('app.url') }}/asset-records/' + row.id + '"'
-                    + ' class="btn btn-sm bg-teal"'
-                    + ' data-tooltip="true" title="申请/退还记录">'
-                    + '<i class="fas fa-clipboard-list fa-fw" aria-hidden="true"></i>'
-                    + '<span class="sr-only">记录</span></a>';
-            } else if (destination === 'accessories') {
+            // （资产与耗材的「记录」入口已并入操作列，见 genericActionsFormatter）
+            if (destination === 'accessories') {
                 button += ' <a href="{{ config('app.url') }}/accessory-records?accessory_id=' + row.id + '"'
                     + ' class="btn btn-sm bg-teal"'
                     + ' data-tooltip="true" title="配件领用记录">'

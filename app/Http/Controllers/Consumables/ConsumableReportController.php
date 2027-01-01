@@ -34,8 +34,22 @@ use Throwable;
  */
 class ConsumableReportController extends Controller
 {
-    /** 分组维度白名单。 */
-    private const DIMENSIONS = ['category', 'consumable', 'department'];
+    /**
+     * 分组维度白名单。
+     *
+     * 表格视图用单一维度（category / consumable / department），
+     * 图表视图用两级组合维度（外层 → 内层）。
+     */
+    private const DIMENSIONS = ['category', 'consumable', 'department', 'category_consumable', 'department_category'];
+
+    /** 维度中文名；有 inner 的即为两级组合维度。 */
+    private const DIMENSION_LABELS = [
+        'category' => ['outer' => '耗材类型'],
+        'consumable' => ['outer' => '耗材名称'],
+        'department' => ['outer' => '部门'],
+        'category_consumable' => ['outer' => '耗材类型', 'inner' => '耗材名称'],
+        'department_category' => ['outer' => '部门', 'inner' => '耗材类型'],
+    ];
 
     /** 成本口径白名单：不含税 / 含税。 */
     private const TAX_MODES = ['exclusive', 'inclusive'];
@@ -168,33 +182,35 @@ class ConsumableReportController extends Controller
             'created_at',
         ]);
 
-        /** @var array<string, array<string, mixed>> $series */
+        /** @var array<string, array<string, mixed>> $series 外层维度分组 */
         $series = [];
         $missingPrice = [];
+        $dimension = $filters['dimension'];
 
         foreach ($forms as $form) {
-            $key = $this->groupKey($form, $filters['dimension']);
+            $outerKey = $this->outerKey($form, $dimension);
+            $innerKey = $this->innerKey($form, $dimension);
             $month = $form->created_at?->format('Y-m') ?? '';
             $qty = $this->quantity($form);
             $cost = $this->cost($form, $filters['tax']);
 
-            if (! isset($series[$key])) {
-                $series[$key] = [
-                    'key' => $key,
-                    'monthly_qty' => array_fill_keys($months, 0),
-                    'monthly_cost' => array_fill_keys($months, 0.0),
-                    'total_qty' => 0,
-                    'total_cost' => 0.0,
-                ];
+            if (! isset($series[$outerKey])) {
+                $series[$outerKey] = $this->emptyBucket($outerKey, $months);
+            }
+
+            // 仅两级组合维度才生成子级明细
+            if ($innerKey !== null && ! isset($series[$outerKey]['children'][$innerKey])) {
+                $series[$outerKey]['children'][$innerKey] = $this->emptyBucket($innerKey, $months);
             }
 
             // 只在命中所选月份窗口内累计，确保「月度合计」与「总计」始终一致
             // （越界记录不计入，避免 KPI 总量大于表格合计）。
-            if (isset($series[$key]['monthly_qty'][$month])) {
-                $series[$key]['monthly_qty'][$month] += $qty;
-                $series[$key]['monthly_cost'][$month] += $cost;
-                $series[$key]['total_qty'] += $qty;
-                $series[$key]['total_cost'] += $cost;
+            if (isset($series[$outerKey]['monthly_qty'][$month])) {
+                $this->accumulate($series[$outerKey], $month, $qty, $cost);
+
+                if ($innerKey !== null) {
+                    $this->accumulate($series[$outerKey]['children'][$innerKey], $month, $qty, $cost);
+                }
             }
 
             $unit = $form->assignedConsumable?->default_purchase_cost;
@@ -207,8 +223,8 @@ class ConsumableReportController extends Controller
             }
         }
 
-        // 饼图与图例按数量从大到小，避免扇区杂乱。
-        uasort($series, static fn (array $a, array $b): int => $b['total_qty'] <=> $a['total_qty']);
+        // 饼图与图例按数量从大到小，避免扇区杂乱；子层同样排序。
+        $series = $this->sortSeries($series);
 
         $totals = [
             'monthly_qty' => array_fill_keys($months, 0),
@@ -229,6 +245,7 @@ class ConsumableReportController extends Controller
         return [
             'months' => $months,
             'dimension' => $filters['dimension'],
+            'labels' => self::DIMENSION_LABELS[$filters['dimension']],
             'tax' => $filters['tax'],
             'series' => array_values(array_map(fn (array $row): array => $this->roundRow($row), $series)),
             'totals' => $this->roundRow($totals),
@@ -280,16 +297,80 @@ class ConsumableReportController extends Controller
     }
 
     /**
-     * 分组键：分类 / 具体耗材 / 部门，空值有兜底文案。
+     * 外层分组键：单一维度直接取其本身，组合维度取第一级。
      */
-    private function groupKey(ConsumableRequestForm $form, string $dimension): string
+    private function outerKey(ConsumableRequestForm $form, string $dimension): string
     {
         return match ($dimension) {
+            'department', 'department_category' => $form->department ?: '未填写部门',
             'consumable' => $form->assigned_consumable_name
                 ?: ($form->requested_category_name ?: '未分配耗材'),
-            'department' => $form->department ?: '未填写部门',
             default => $form->requested_category_name ?: '未填写类型',
         };
+    }
+
+    /**
+     * 内层分组键：仅两级组合维度返回，单一维度返回 null。
+     */
+    private function innerKey(ConsumableRequestForm $form, string $dimension): ?string
+    {
+        return match ($dimension) {
+            'category_consumable' => $form->assigned_consumable_name
+                ?: ($form->requested_category_name ?: '未分配耗材'),
+            'department_category' => $form->requested_category_name ?: '未填写类型',
+            default => null,
+        };
+    }
+
+    /**
+     * 初始化一个分组桶（月度数量/成本按月份键预填 0）。
+     *
+     * @param  list<string>  $months
+     * @return array<string, mixed>
+     */
+    private function emptyBucket(string $key, array $months): array
+    {
+        return [
+            'key' => $key,
+            'monthly_qty' => array_fill_keys($months, 0),
+            'monthly_cost' => array_fill_keys($months, 0.0),
+            'total_qty' => 0,
+            'total_cost' => 0.0,
+        ];
+    }
+
+    /**
+     * 向分组桶累加一个月的数量与成本。
+     *
+     * @param  array<string, mixed>  $bucket
+     */
+    private function accumulate(array &$bucket, string $month, int $qty, float $cost): void
+    {
+        $bucket['monthly_qty'][$month] += $qty;
+        $bucket['monthly_cost'][$month] += $cost;
+        $bucket['total_qty'] += $qty;
+        $bucket['total_cost'] += $cost;
+    }
+
+    /**
+     * 外层与内层均按数量降序排序，供饼图与柱状图稳定取色。
+     *
+     * @param  array<string, array<string, mixed>>  $series
+     * @return array<string, array<string, mixed>>
+     */
+    private function sortSeries(array $series): array
+    {
+        uasort($series, static fn (array $a, array $b): int => $b['total_qty'] <=> $a['total_qty']);
+
+        foreach ($series as &$row) {
+            if (isset($row['children'])) {
+                uasort($row['children'], static fn (array $a, array $b): int => $b['total_qty'] <=> $a['total_qty']);
+                $row['children'] = array_values($row['children']);
+            }
+        }
+        unset($row);
+
+        return $series;
     }
 
     /**
@@ -333,6 +414,10 @@ class ConsumableReportController extends Controller
             $row['monthly_cost'][$month] = round((float) $value, 2);
         }
         $row['total_cost'] = round((float) $row['total_cost'], 2);
+
+        if (isset($row['children'])) {
+            $row['children'] = array_map(fn (array $child): array => $this->roundRow($child), $row['children']);
+        }
 
         return $row;
     }

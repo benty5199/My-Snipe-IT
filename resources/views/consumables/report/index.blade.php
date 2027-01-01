@@ -133,7 +133,7 @@
 
     <div class="box box-default">
         <div class="box-body">
-            {{-- 第一行：报表形式按钮 --}}
+            {{-- 第一行：所有按钮（报表形式 / 维度 / 成本口径 / 柱状图指标） --}}
             <div class="report-toolbar-row">
                 <div class="btn-group btn-group-sm" id="view-switch" role="group">
                     <button type="button" class="btn btn-primary" data-view="table">
@@ -143,11 +143,9 @@
                         <i class="fa fa-pie-chart"></i> 图表
                     </button>
                 </div>
-            </div>
 
-            {{-- 第二行：选项栏（维度 / 周期 / 成本口径 / 柱状图指标） --}}
-            <div class="report-toolbar-row">
-                <span class="report-opt">
+                {{-- 表格视图：单一维度统计 --}}
+                <span class="report-opt" id="dimension-single-wrap">
                     <label for="dimension">统计维度</label>
                     <select id="dimension" class="form-control input-sm" style="width: 130px;">
                         <option value="category">耗材类型</option>
@@ -156,6 +154,31 @@
                     </select>
                 </span>
 
+                {{-- 图表视图：两级组合维度 --}}
+                <span class="report-opt" id="dimension-switch-wrap" style="display: none;">
+                    <label>统计维度</label>
+                    <div class="btn-group btn-group-sm" id="dimension-switch" role="group">
+                        <button type="button" class="btn btn-primary" data-dimension="category_consumable">耗材类型</button>
+                        <button type="button" class="btn btn-default" data-dimension="department_category">部门</button>
+                    </div>
+                </span>
+
+                <span class="report-opt" id="chart-options" style="display: none;">
+                    <label>成本口径</label>
+                    <div class="btn-group btn-group-sm" id="tax-switch" role="group">
+                        <button type="button" class="btn btn-primary" data-tax="exclusive">不含税</button>
+                        <button type="button" class="btn btn-default" data-tax="inclusive">含税</button>
+                    </div>
+                    <label style="margin-left: 8px;">柱状图指标</label>
+                    <div class="btn-group btn-group-sm" id="metric-switch" role="group">
+                        <button type="button" class="btn btn-primary" data-metric="qty">数量</button>
+                        <button type="button" class="btn btn-default" data-metric="cost">成本</button>
+                    </div>
+                </span>
+            </div>
+
+            {{-- 第二行：时间范围 --}}
+            <div class="report-toolbar-row">
                 <span class="report-opt" id="table-period">
                     <label for="start_year">起始月份</label>
                     <select id="start_year" class="form-control input-sm" style="width: 100px;"></select>
@@ -171,19 +194,6 @@
                     <span class="unit">至</span>
                     <input type="date" id="date_end" class="form-control input-sm" style="width: 150px;"
                            value="{{ $filters['end']->toDateString() }}">
-                </span>
-
-                <span class="report-opt" id="chart-options" style="display: none;">
-                    <label>成本口径</label>
-                    <div class="btn-group btn-group-sm" id="tax-switch" role="group">
-                        <button type="button" class="btn btn-primary" data-tax="exclusive">不含税</button>
-                        <button type="button" class="btn btn-default" data-tax="inclusive">含税</button>
-                    </div>
-                    <label style="margin-left: 8px;">柱状图指标</label>
-                    <div class="btn-group btn-group-sm" id="metric-switch" role="group">
-                        <button type="button" class="btn btn-primary" data-metric="qty">数量</button>
-                        <button type="button" class="btn btn-default" data-metric="cost">成本</button>
-                    </div>
                 </span>
             </div>
         </div>
@@ -208,8 +218,15 @@
                         <span class="rpt-card-hint">按数量</span>
                     </div>
                     <div class="box-body">
-                        <div style="position: relative; height: 320px;">
-                            <canvas id="chart-pie-qty"></canvas>
+                        <div style="display: flex; height: 320px;">
+                            <div style="position: relative; flex: 1; min-width: 0;">
+                                <canvas id="chart-pie-qty"></canvas>
+                                <div class="rpt-pie-center" id="pie-qty-center" style="display: none; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); text-align: center; pointer-events: none; width: 96px;">
+                                    <span class="rpt-pie-center-title" style="display: block; font-size: 11px; font-weight: 700; color: #999; line-height: 1.2; white-space: nowrap;">耗材领用量分布</span>
+                                    <strong class="rpt-pie-center-value" id="pie-qty-center-value" style="display: block; font-size: 24px; font-weight: 800; line-height: 1.1; margin-top: 1px;"></strong>
+                                </div>
+                            </div>
+                            <div class="rpt-pie-legend" id="chart-pie-qty-legend" style="flex: 0 0 128px; width: 128px; overflow-y: auto; padding: 6px 0 6px 10px;"></div>
                         </div>
                         <p class="rpt-empty" id="pie-qty-empty" style="display: none;">所选周期内暂无可统计的领用数量</p>
                     </div>
@@ -223,8 +240,15 @@
                         <span class="rpt-card-hint" id="pie-cost-tax-label"></span>
                     </div>
                     <div class="box-body">
-                        <div style="position: relative; height: 320px;">
-                            <canvas id="chart-pie-cost"></canvas>
+                        <div style="display: flex; height: 320px;">
+                            <div style="position: relative; flex: 1; min-width: 0;">
+                                <canvas id="chart-pie-cost"></canvas>
+                                <div class="rpt-pie-center" id="pie-cost-center" style="display: none; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); text-align: center; pointer-events: none; width: 96px;">
+                                    <span class="rpt-pie-center-title" style="display: block; font-size: 11px; font-weight: 700; color: #999; line-height: 1.2; white-space: nowrap;">耗材成本分布</span>
+                                    <strong class="rpt-pie-center-value" id="pie-cost-center-value" style="display: block; font-size: 20px; font-weight: 800; line-height: 1.1; margin-top: 1px;"></strong>
+                                </div>
+                            </div>
+                            <div class="rpt-pie-legend" id="chart-pie-cost-legend" style="flex: 0 0 128px; width: 128px; overflow-y: auto; padding: 6px 0 6px 10px;"></div>
                         </div>
                         <p class="rpt-empty" id="pie-cost-empty" style="display: none;">暂无可统计成本（耗材档案未维护单价）</p>
                     </div>
@@ -261,7 +285,9 @@
 
         var state = {
             view: 'table',
-            dimension: reportData.dimension || 'category',
+            // 图表视图默认两级组合维度；表格视图默认单一维度
+            dimension: 'category_consumable',
+            dimensionSingle: reportData.dimension || 'category',
             tax: reportData.tax || 'exclusive',
             metric: 'qty',
             startMonth: '{{ $filters['start']->format('Y-m') }}',
@@ -292,18 +318,139 @@
             return document.documentElement.getAttribute('data-theme') === 'dark' ? '#cccccc' : '#666666';
         }
 
-        function pieColors(count) {
-            var out = [];
-            for (var i = 0; i < count; i++) {
-                out.push(palette[i % palette.length]);
+        var DIM_LABELS = {
+            category: {outer: '耗材类型'},
+            consumable: {outer: '耗材名称'},
+            department: {outer: '部门'},
+            category_consumable: {outer: '耗材类型', inner: '耗材名称'},
+            department_category: {outer: '部门', inner: '耗材类型'}
+        };
+
+        function dimLabels(data) {
+            if (data && data.labels && data.labels.outer) {
+                return data.labels;
             }
-            return out;
+
+            return DIM_LABELS[(data && data.dimension) || state.dimension] || {outer: '维度', inner: '子项'};
         }
 
-        var DIM_LABELS = {category: '耗材类型', consumable: '耗材名称', department: '部门'};
+        /* 内环统一使用 web 主色调；外环按外层分组分色调，见 renderPie。 */
+        var MAIN_COLOR = '#3c8dbc';
 
-        function dimLabel(dimension) {
-            return DIM_LABELS[dimension] || '维度';
+        /**
+         * 取第 index 个分组的颜色。
+         * 前 N 个用项目色板保证品牌一致；超出后按黄金角生成色相，
+         * 后续新增耗材类型 / 耗材 / 部门时不会出现撞色。
+         */
+        function colorAt(index) {
+            if (index < palette.length) {
+                return palette[index];
+            }
+
+            return 'hsl(' + Math.round((index * 137.508) % 360) + ', 62%, 48%)';
+        }
+
+        /* FontAwesome 4 图标码点：按类型名关键词匹配，未知类型兜底为标签图标。 */
+        var TYPE_ICONS = [
+            {match: ['硒鼓', '墨粉', '碳粉', '鼓', '粉盒'], icon: '\uf02f'},
+            {match: ['色带', '碳带', 'ribbon'], icon: '\uf02a'},
+            {match: ['墨水', 'ink', '水'], icon: '\uf043'},
+            {match: ['盒', 'box'], icon: '\uf187'}
+        ];
+
+        function iconFor(name) {
+            var text = String(name || '');
+
+            for (var i = 0; i < TYPE_ICONS.length; i++) {
+                for (var j = 0; j < TYPE_ICONS[i].match.length; j++) {
+                    if (text.indexOf(TYPE_ICONS[i].match[j]) !== -1) {
+                        return TYPE_ICONS[i].icon;
+                    }
+                }
+            }
+
+            return '\uf02b';
+        }
+
+        /* 在内环扇区内绘制「图标 + 类型名」，扇区过窄时只画图标避免重叠。 */
+        Chart.plugins.register({
+            afterDatasetsDraw: function (chart) {
+                var items = chart.innerItems;
+                if (!items || !items.length) {
+                    return;
+                }
+
+                var meta = chart.getDatasetMeta(1);
+                if (!meta || !meta.data || meta.hidden) {
+                    return;
+                }
+
+                var ctx = chart.chart.ctx;
+                ctx.save();
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillStyle = '#ffffff';
+
+                meta.data.forEach(function (arc, index) {
+                    var item = items[index];
+                    if (!item || !arc._model) {
+                        return;
+                    }
+
+                    var model = arc._model;
+                    var sweep = Math.abs(model.endAngle - model.startAngle);
+                    var angle = (model.startAngle + model.endAngle) / 2;
+                    var radius = (model.outerRadius + model.innerRadius) / 2;
+                    var cx = model.x + Math.cos(angle) * radius;
+                    var cy = model.y + Math.sin(angle) * radius;
+                    var hasText = sweep > 0.38;
+
+                    if (hasText) {
+                        ctx.font = '13px "FontAwesome"';
+                        ctx.fillText(item.icon, cx, cy - 8);
+                        ctx.font = 'bold 12px "Microsoft YaHei", "PingFang SC", sans-serif';
+                        ctx.fillText(item.text.length > 5 ? item.text.slice(0, 5) : item.text, cx, cy + 8);
+                    } else {
+                        ctx.font = '12px "FontAwesome"';
+                        ctx.fillText(item.icon, cx, cy);
+                    }
+                });
+
+                ctx.restore();
+            }
+        });
+
+        /* 同色系明暗变体：父级取色板原色，子级在同一色相上递减亮度，眼睛能看出归属。 */
+        function shadeColor(hex, factor) {
+            var h = String(hex || '#008941').replace('#', '');
+            if (h.length === 3) {
+                h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
+            }
+
+            var r = parseInt(h.substring(0, 2), 16);
+            var g = parseInt(h.substring(2, 4), 16);
+            var b = parseInt(h.substring(4, 6), 16);
+
+            if (isNaN(r) || isNaN(g) || isNaN(b)) {
+                return hex;
+            }
+
+            r = Math.max(0, Math.min(255, Math.round(r * factor)));
+            g = Math.max(0, Math.min(255, Math.round(g * factor)));
+            b = Math.max(0, Math.min(255, Math.round(b * factor)));
+
+            return 'rgb(' + r + ',' + g + ',' + b + ')';
+        }
+
+        function childShades(count) {
+            var out = [];
+            var step = count > 1 ? 0.52 / (count - 1) : 0;
+
+            for (var i = 0; i < count; i++) {
+                out.push(1 - step * i);
+            }
+
+            return out;
         }
 
         /* ---------------- KPI ---------------- */
@@ -311,26 +458,35 @@
             $('#kpi-qty').text(fmtNumber(data.totals.total_qty));
             $('#kpi-cost').text(fmtMoney(data.totals.total_cost));
             $('#kpi-cost-sub').text(state.tax === 'inclusive' ? '含税成本' : '不含税成本');
+            var kpiLabels = dimLabels(data);
             $('#kpi-series').text(fmtNumber(data.series.length));
-            $('#kpi-series-sub').text(dimLabel(data.dimension) + '口径');
+            $('#kpi-series-sub').text(kpiLabels.outer + (kpiLabels.inner ? '分组' : '口径'));
             $('#kpi-months').text(fmtNumber(data.months.length));
             $('#kpi-months-sub').text(data.range.start + ' ~ ' + data.range.end);
         }
 
         /* ---------------- 表格 ---------------- */
         function renderTable(data) {
-            // 每月峰值：同一月份内数量最高的维度项高亮，便于快速定位
+            var labels = dimLabels(data);
+            var hasInner = !!labels.inner;
+
+            // 每月峰值：两级维度在子级取最高值，单一维度直接在外层取
             var columnMax = {};
             data.months.forEach(function (month) {
                 var max = 0;
                 data.series.forEach(function (row) {
-                    max = Math.max(max, Number(row.monthly_qty[month] || 0));
+                    var rows = hasInner ? (row.children || []) : [row];
+
+                    rows.forEach(function (item) {
+                        max = Math.max(max, Number(item.monthly_qty[month] || 0));
+                    });
                 });
                 columnMax[month] = max;
             });
 
             var html = '<table class="table table-bordered table-condensed report-table">';
-            html += '<thead><tr><th class="dim-col">' + dimLabel(data.dimension) + '</th>';
+            html += '<thead><tr><th class="dim-col">' + esc(labels.outer) +
+                (hasInner ? ' / ' + esc(labels.inner) : '') + '</th>';
 
             data.months.forEach(function (month) {
                 html += '<th class="text-center">' + esc(month) + '</th>';
@@ -342,14 +498,38 @@
                     '所选周期内暂无已通过的领用申请</td></tr>';
             } else {
                 data.series.forEach(function (row) {
-                    html += '<tr><td class="dim-col">' + esc(row.key) + '</td>';
-                    data.months.forEach(function (month) {
-                        var value = Number(row.monthly_qty[month] || 0);
-                        var peak = value > 0 && value === columnMax[month] ? ' cell-peak' : '';
+                    // 单一维度：一行一维度项
+                    if (!hasInner) {
+                        html += '<tr><td class="dim-col">' + esc(row.key) + '</td>';
+                        data.months.forEach(function (month) {
+                            var single = Number(row.monthly_qty[month] || 0);
+                            var singlePeak = single > 0 && single === columnMax[month] ? ' cell-peak' : '';
 
-                        html += '<td class="text-right' + peak + '">' + fmtNumber(value) + '</td>';
+                            html += '<td class="text-right' + singlePeak + '">' + fmtNumber(single) + '</td>';
+                        });
+                        html += '<td class="text-right"><strong>' + fmtNumber(row.total_qty) + '</strong></td></tr>';
+
+                        return;
+                    }
+
+                    // 两级维度：外层分组行（加粗汇总）
+                    html += '<tr class="group-row"><td class="dim-col"><strong>' + esc(row.key) + '</strong></td>';
+                    data.months.forEach(function (month) {
+                        html += '<td class="text-right"><strong>' + fmtNumber(row.monthly_qty[month]) + '</strong></td>';
                     });
                     html += '<td class="text-right"><strong>' + fmtNumber(row.total_qty) + '</strong></td></tr>';
+
+                    // 内层明细行：缩进展示
+                    (row.children || []).forEach(function (child) {
+                        html += '<tr class="sub-row"><td class="dim-col" style="padding-left: 24px;">' + esc(child.key) + '</td>';
+                        data.months.forEach(function (month) {
+                            var value = Number(child.monthly_qty[month] || 0);
+                            var peak = value > 0 && value === columnMax[month] ? ' cell-peak' : '';
+
+                            html += '<td class="text-right' + peak + '">' + fmtNumber(value) + '</td>';
+                        });
+                        html += '<td class="text-right">' + fmtNumber(child.total_qty) + '</td></tr>';
+                    });
                 });
 
                 html += '<tr class="total-row"><td>合计</td>';
@@ -372,14 +552,70 @@
             }
         }
 
-        function renderPie(id, labels, values, emptyId, tooltipFormatter) {
+        function renderPie(id, data, metric, emptyId, centerId, tooltipFormatter) {
             destroyChart(id);
 
-            var total = values.reduce(function (a, b) { return a + Number(b || 0); }, 0);
+            var isCost = metric === 'cost';
+            var valueOf = function (row) {
+                return isCost ? Number(row.total_cost || 0) : Number(row.total_qty || 0);
+            };
+
+            var outerRows = data.series || [];
+            var outerKeys = outerRows.map(function (row) { return row.key; });
+            var outerValues = outerRows.map(valueOf);
+            // 内环统一主色调，类型靠扇区内的图标与文字识别
+            var outerColors = outerRows.map(function () { return MAIN_COLOR; });
+
+            // 二级维度：外环为子级明细；单一维度：扇区即分组本身
+            // 部门维度在饼图上只保留部门单环（柱状图仍按类型堆叠）
+            var hasInner = !!dimLabels(data).inner && data.dimension !== 'department_category';
+            var ringKeys = [];
+            var ringValues = [];
+            var ringColors = [];
+            var hueStep = 360 / Math.max(1, outerRows.length);
+            var baseHue = 202;
+
+            if (hasInner) {
+                outerRows.forEach(function (row) {
+                    var kids = (row.children && row.children.length) ? row.children : [row];
+
+                    kids.forEach(function (child) {
+                        ringKeys.push(child.key);
+                        ringValues.push(valueOf(child));
+                    });
+                });
+
+                // 每个外层分组独占一个色调，组内耗材在该色调附近渐变
+                outerRows.forEach(function (row, outerIndex) {
+                    var kids = (row.children && row.children.length) ? row.children : [row];
+                    var groupHue = (baseHue + outerIndex * hueStep) % 360;
+
+                    kids.forEach(function (child, childIndex) {
+                        var spread = kids.length > 1 ? (childIndex - (kids.length - 1) / 2) * 10 : 0;
+                        var hue = Math.round((groupHue + spread + 360) % 360);
+                        var light = Math.round(58 - childIndex * 4);
+
+                        ringColors.push('hsl(' + hue + ',58%,' + light + '%)');
+                    });
+                });
+            } else {
+                // 单一维度：每个分组独占一个色调，分组越多色调越密
+                outerRows.forEach(function (row, index) {
+                    ringKeys.push(row.key);
+                    ringValues.push(valueOf(row));
+                    ringColors.push('hsl(' + Math.round((baseHue + index * hueStep) % 360) + ',58%,52%)');
+                });
+            }
+
+            var total = ringValues.reduce(function (a, b) { return a + Number(b || 0); }, 0);
             var emptyEl = document.getElementById(emptyId);
+            var centerEl = document.getElementById(centerId);
 
             if (emptyEl) {
                 emptyEl.style.display = total > 0 ? 'none' : 'block';
+            }
+            if (centerEl) {
+                centerEl.style.display = total > 0 ? 'block' : 'none';
             }
 
             var canvas = document.getElementById(id);
@@ -392,36 +628,91 @@
                 return;
             }
 
+            var labels = dimLabels(data);
+
+            // Chart.js v2 中 dataset[0] 位于最外圈：外环放明细，内环放外层分组
             charts[id] = new Chart(canvas, {
-                type: 'pie',
+                type: 'doughnut',
                 data: {
-                    labels: labels,
-                    datasets: [{
-                        data: values,
-                        backgroundColor: pieColors(values.length),
-                        borderWidth: 1,
-                        borderColor: '#fff'
-                    }]
+                    labels: ringKeys,
+                    // 双环：外环明细 + 内环分组；单环：只有分组
+                    datasets: hasInner ? [
+                        {
+                            label: labels.inner,
+                            data: ringValues,
+                            backgroundColor: ringColors,
+                            borderWidth: 1,
+                            borderColor: '#fff'
+                        },
+                        {
+                            label: labels.outer,
+                            data: outerValues,
+                            backgroundColor: outerColors,
+                            borderWidth: 1,
+                            borderColor: '#fff'
+                        }
+                    ] : [
+                        {
+                            label: labels.outer,
+                            data: ringValues,
+                            backgroundColor: ringColors,
+                            borderWidth: 1,
+                            borderColor: '#fff'
+                        }
+                    ]
                 },
                 options: {
                     responsive: true,
                     maintainAspectRatio: false,
-                    legend: {
-                        position: 'right',
-                        labels: { boxWidth: 12, fontColor: fontColor() }
-                    },
+                    cutoutPercentage: 34,
+                    legend: {display: false},
                     tooltips: {
                         callbacks: {
-                            label: function (item, data) {
-                                var value = data.datasets[0].data[item.index];
-                                var pct = total > 0 ? (value / total * 100).toFixed(1) : '0.0';
+                            label: function (item) {
+                                var isOuterRing = item.datasetIndex === 0;
+                                var name = isOuterRing ? ringKeys[item.index] : outerKeys[item.index];
+                                var value = isOuterRing ? ringValues[item.index] : outerValues[item.index];
+                                var pct = total > 0 ? (Number(value) / total * 100).toFixed(1) : '0.0';
+                                var prefix = isOuterRing ? '' : '【' + labels.outer + '】';
 
-                                return ' ' + data.labels[item.index] + '：' + tooltipFormatter(value) + '（' + pct + '%）';
+                                return ' ' + prefix + name + '：' + tooltipFormatter(value) + '（' + pct + '%）';
                             }
                         }
                     }
                 }
             });
+
+            // 内环扇区标签：图标 + 类型名，交给上方注册的插件绘制（单环时不画）
+            charts[id].innerItems = hasInner ? outerRows.map(function (row) {
+                return {icon: iconFor(row.key), text: row.key};
+            }) : [];
+            charts[id].update(0);
+
+            var centerValueEl = document.getElementById(centerId + '-value');
+            if (centerValueEl) {
+                centerValueEl.textContent = tooltipFormatter(total);
+            }
+
+            // HTML 图例：颜色块 + 外环项名称（重名只列一次，维度二时即类型列表）
+            var legendEl = document.getElementById(id + '-legend');
+            if (legendEl) {
+                var seen = {};
+                var legendHtml = '';
+
+                ringKeys.forEach(function (key, index) {
+                    if (seen[key]) {
+                        return;
+                    }
+                    seen[key] = true;
+
+                    legendHtml += '<div style="display:flex;align-items:center;margin-bottom:6px;font-size:12px;line-height:1.35;">'
+                        + '<span style="display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;flex:0 0 10px;background:' + ringColors[index] + ';"></span>'
+                        + '<span style="color:' + fontColor() + ';word-break:break-word;">' + esc(key) + '</span>'
+                        + '</div>';
+                });
+
+                legendEl.innerHTML = legendHtml;
+            }
         }
 
         function renderBar(data) {
@@ -433,16 +724,28 @@
 
             $('#bar-metric-hint').text(isCost ? '成本' : '数量');
 
-            var datasets = data.series.map(function (row, index) {
-                return {
-                    type: 'bar',
-                    label: row.key,
-                    data: data.months.map(function (month) {
-                        return isCost ? Number(row.monthly_cost[month] || 0) : Number(row.monthly_qty[month] || 0);
-                    }),
-                    backgroundColor: palette[index % palette.length],
-                    stack: 'total'
-                };
+            // 每个外层分组一根堆叠柱：同一 stack 内堆叠，不同 stack 并排成组
+            var datasets = [];
+            var legendGroups = [];
+
+            (data.series || []).forEach(function (row, index) {
+                var base = colorAt(index);
+                var kids = (row.children && row.children.length) ? row.children : [row];
+                var shades = childShades(kids.length);
+
+                legendGroups.push({key: row.key, color: base});
+
+                kids.forEach(function (child, childIndex) {
+                    datasets.push({
+                        type: 'bar',
+                        label: row.key + ' · ' + child.key,
+                        data: data.months.map(function (month) {
+                            return isCost ? Number(child.monthly_cost[month] || 0) : Number(child.monthly_qty[month] || 0);
+                        }),
+                        backgroundColor: shadeColor(base, shades[childIndex]),
+                        stack: 'group-' + index
+                    });
+                });
             });
 
             datasets.push({
@@ -468,7 +771,21 @@
                     maintainAspectRatio: false,
                     legend: {
                         position: 'bottom',
-                        labels: {boxWidth: 12, fontColor: fontColor()}
+                        onClick: function () {},
+                        labels: {
+                            boxWidth: 12,
+                            fontColor: fontColor(),
+                            generateLabels: function () {
+                                return legendGroups.map(function (group) {
+                                    return {
+                                        text: group.key,
+                                        fillStyle: group.color,
+                                        strokeStyle: group.color,
+                                        lineWidth: 0
+                                    };
+                                });
+                            }
+                        }
                     },
                     tooltips: {
                         mode: 'index',
@@ -483,7 +800,7 @@
                     },
                     scales: {
                         xAxes: [{
-                            stacked: true,
+                            stacked: false,
                             gridLines: {display: false},
                             ticks: {fontColor: fontColor()}
                         }],
@@ -504,12 +821,8 @@
         }
 
         function renderCharts(data) {
-            var labels = data.series.map(function (row) { return row.key; });
-            var qtyValues = data.series.map(function (row) { return Number(row.total_qty || 0); });
-            var costValues = data.series.map(function (row) { return Number(row.total_cost || 0); });
-
-            renderPie('chart-pie-qty', labels, qtyValues, 'pie-qty-empty', fmtNumber);
-            renderPie('chart-pie-cost', labels, costValues, 'pie-cost-empty', fmtMoney);
+            renderPie('chart-pie-qty', data, 'qty', 'pie-qty-empty', 'pie-qty-center', fmtNumber);
+            renderPie('chart-pie-cost', data, 'cost', 'pie-cost-empty', 'pie-cost-center', fmtMoney);
 
             $('#pie-cost-tax-label').text('按金额 · ' + (state.tax === 'inclusive' ? '含税' : '不含税'));
 
@@ -519,7 +832,7 @@
         /* ---------------- 取数 ---------------- */
         function fetchData() {
             var params = {
-                dimension: state.dimension,
+                dimension: state.view === 'table' ? state.dimensionSingle : state.dimension,
                 tax: state.tax
             };
 
@@ -576,19 +889,36 @@
                 $('#table-period').show();
                 $('#chart-period').hide();
                 $('#chart-options').hide();
+                $('#dimension-single-wrap').show();
+                $('#dimension-switch-wrap').hide();
             } else {
                 $('#view-table').hide();
                 $('#view-chart').show();
                 $('#table-period').hide();
                 $('#chart-period').show();
                 $('#chart-options').show();
+                $('#dimension-single-wrap').hide();
+                $('#dimension-switch-wrap').show();
             }
 
             fetchData();
         });
 
+        // 表格视图：单一维度
         $('#dimension').on('change', function () {
-            state.dimension = $(this).val();
+            state.dimensionSingle = $(this).val();
+            fetchData();
+        });
+
+        // 图表视图：两级组合维度
+        $('#dimension-switch').on('click', 'button', function () {
+            var dimension = $(this).data('dimension');
+            if (dimension === state.dimension) {
+                return;
+            }
+
+            state.dimension = dimension;
+            setActive('#dimension-switch', this);
             fetchData();
         });
 
@@ -659,7 +989,7 @@
         });
 
         // 首屏：服务端已内联数据，直接渲染 KPI 与表格。
-        $('#dimension').val(state.dimension);
+        $('#dimension').val(state.dimensionSingle);
         renderKpi(reportData);
         renderTable(reportData);
 

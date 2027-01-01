@@ -95,12 +95,17 @@
                     </tr>
                 @endforelse
             </tbody>
+            <tfoot>
+                <tr>
+                    <td colspan="11">
+                        <div class="sign-footer">
+                            <span class="sign-footer-label">主管负责人签字：</span>
+                            <span class="sign-footer-line"></span>
+                        </div>
+                    </td>
+                </tr>
+            </tfoot>
         </table>
-
-        <div class="sign-footer">
-            <span class="sign-footer-label">主管负责人签字：</span>
-            <span class="sign-footer-line"></span>
-        </div>
     </div>
 @stop
 
@@ -111,12 +116,20 @@
 .print-table > tbody > tr > td { padding: 3px 4px; vertical-align: middle; }
 .sign-cell { text-align: center; padding: 1px 2px !important; }
 .sign-img { max-height: 22px; max-width: 100%; display: block; margin: 0 auto; }
-.sign-footer { margin-top: 28px; font-size: 13px; }
+.sign-footer { margin-top: 0; font-size: 13px; }
+
+/* 签字位独立于表格框外：去掉表格底框与表尾单元格边框，行高约为普通行的 2 倍 */
+.print-table { border-bottom: 0 !important; }
+.print-table tfoot td { border: none !important; padding: 14px 4px 6px !important; }
 .sign-footer-label { display: inline-block; }
 .sign-footer-line { display: inline-block; width: 220px; border-bottom: 1px solid #333; height: 22px; vertical-align: bottom; }
 
 @media print {
     @page { size: A4 landscape; margin: 8mm; }
+
+    /* 签字位放在表格 tfoot 中：打印分页时浏览器会在每页底部重复表尾 */
+    .print-table tfoot { display: table-footer-group; }
+    .sign-footer { margin-top: 0; }
     .main-header, .main-sidebar, .main-footer, .content-header, .no-print, .navbar, .left-side { display: none !important; }
     .content-wrapper, .right-side, .wrapper { min-height: 0 !important; margin: 0 !important; padding: 0 !important; }
     .print-area { padding: 0; }
