@@ -445,7 +445,7 @@ return [
     'oauth_client_type_password_grant' => 'Password Grant Client',
     'oauth_associated_token_count' => 'Token Count',
     'oauth_mobile_client_heading' => '手机 App 登录客户端',
-    'oauth_mobile_client_warning' => '「Snipe-IT Mobile App」客户端是手机 App 登录使用的公开 PKCE 客户端。请勿撤销或删除，否则所有手机 App 用户都将无法登录。如果该客户端缺失或已被撤销，请用下方按钮恢复。',
+    'oauth_mobile_client_warning' => '「Snipe-IT Mobile App」客户端是手机 App 登录使用的公开 PKCE 客户端。请勿撤销或删除，否则所有手机 App 用户都将无法登录。如果该客户端缺失或已被撤销，请用下方按钮恢复。下方列表中该客户端的「编号」即为手机 App 登录页需要填写的 OAuth Client ID。',
     'oauth_mobile_client_redirect_label' => 'App 重定向 URI',
     'oauth_mobile_client_button' => '恢复 / 重建手机 App 登录客户端',
     'oauth_callback_url' => '您的应用程序授权回调URL。',

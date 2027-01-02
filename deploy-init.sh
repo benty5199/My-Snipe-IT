@@ -12,7 +12,7 @@
 #
 # 用法：
 #   bash deploy-init.sh                     # 全部默认
-#   bash deploy-init.sh --port 8080         # 改宿主端口
+#   bash deploy-init.sh --port 8088         # 改宿主端口（默认 8088）
 #   bash deploy-init.sh --url http://192.168.1.10:8080
 #   bash deploy-init.sh --db-password 强密码
 #   bash deploy-init.sh --skip-build        # 只做准备与权限，不构建镜像
@@ -32,7 +32,7 @@ if [ -z "${INSTALL_DIR:-}" ]; then
     unset _candidate
 fi
 
-APP_PORT="${APP_PORT:-8000}"
+APP_PORT="${APP_PORT:-8088}"
 APP_URL="${APP_URL:-}"
 APP_TIMEZONE="${APP_TIMEZONE:-Asia/Shanghai}"
 APP_IMAGE="${APP_IMAGE:-my-snipe-it}"
@@ -164,6 +164,12 @@ write_app_env() {
     set_kv "$dst" APP_KEY ''
     set_kv "$dst" MAIL_MAILER log
     set_kv "$dst" ALLOW_BACKUP_DELETE false
+    # 不把 .env 打进备份包：它含 APP_KEY 与密码，且容器用户读不到 600 文件时
+    # 会让网页端「生成备份」失败（ZipArchive::close(): Can't open file）
+    set_kv "$dst" BACKUP_ENV false
+    # 属主交给容器用户（UID 10000）：compose 只读挂载进容器，容器内必须可读。
+    # 保持 600，宿主机其他用户依然读不到密钥。
+    chown 10000:10000 "$dst" 2>/dev/null || warn "无法修改 app/.env 属主，请确认容器可读取该文件"
     chmod 600 "$dst"
     ok "已生成 app/.env"
 }
@@ -330,6 +336,18 @@ main() {
         else
             APP_URL="http://127.0.0.1:${APP_PORT}"
             warn "未能探测到本机 IP，暂用 ${APP_URL}；对外访问请用 --url 指定"
+        fi
+    fi
+
+    if [ -z "$APP_KEY" ]; then
+        # --force 覆盖配置时，沿用旧的 APP_KEY，避免已加密数据（LDAP 密码、
+        # 加密自定义字段等）无法解密
+        if [ "$FORCE" = "1" ] && [ -f "$INSTALL_DIR/.env" ]; then
+            val="$(grep -E '^APP_KEY=' "$INSTALL_DIR/.env" 2>/dev/null | head -n1 | cut -d= -f2- || true)"
+            if [ -n "$val" ]; then
+                APP_KEY="$val"
+                ok "沿用已有 APP_KEY（避免加密数据失效）"
+            fi
         fi
     fi
 

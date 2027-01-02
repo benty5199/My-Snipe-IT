@@ -5,6 +5,14 @@ LABEL maintainer="Brady Wetherington <bwetherington@grokability.com>"
 # - https://github.com/grokability/snipe-it/pull/9201
 # - https://docs.docker.com/develop/develop-images/dockerfile_best-practices/#apt-get
 
+# 国内网络优化：Ubuntu 官方源在国内极慢，先切到阿里云镜像再 apt
+# 注意必须用 http：基础镜像里还没有 ca-certificates（它本身就在下面要装的包里），
+# 用 https 会报 "Certificate verification failed ... issuer is unknown"，导致全部包索引拉不到。
+# 24.04 使用 deb822 格式的 ubuntu.sources，同时兼容旧式 sources.list。
+RUN sed -i 's|http://archive.ubuntu.com/ubuntu|http://mirrors.aliyun.com/ubuntu|g; \
+            s|http://security.ubuntu.com/ubuntu|http://mirrors.aliyun.com/ubuntu|g' \
+            /etc/apt/sources.list.d/ubuntu.sources /etc/apt/sources.list 2>/dev/null || true
+
 RUN export DEBIAN_FRONTEND=noninteractive; \
     export DEBCONF_NONINTERACTIVE_SEEN=true; \
     echo 'tzdata tzdata/Areas select Etc' | debconf-set-selections; \
@@ -47,8 +55,15 @@ dnsutils \
 && rm -rf /var/lib/apt/lists/* /tmp/* /var/tmp/*
 
 
-RUN curl -L -O https://github.com/pear/pearweb_phars/raw/master/go-pear.phar
-RUN php go-pear.phar
+# 已移除上游的 go-pear 安装步骤（原第 50-51 行，需从 github.com 下载 go-pear.phar）
+# 原因：1) 项目代码中没有任何地方使用 PEAR，PHP 扩展全部由 apt 的 php8.3-* 提供；
+#      2) GitHub 在部分网络下不可达，该 curl 没有超时参数，会让构建永久挂起。
+# 备份工具路径兼容：spatie/laravel-backup 的默认 dump_binary_path 是 /usr/local/bin，
+# 而 Debian/Ubuntu 的 mysql-client 把 mysqldump 装在 /usr/bin。
+# 不补这两个软链，网页端「生成备份」会报
+#   sh: 1: /usr/local/bin/mysqldump: not found
+RUN ln -sf /usr/bin/mysqldump /usr/local/bin/mysqldump \
+ && ln -sf /usr/bin/mysql /usr/local/bin/mysql
 
 RUN phpenmod gd
 RUN phpenmod bcmath
@@ -77,13 +92,21 @@ RUN a2ensite 001-default-ssl.conf
 COPY composer.json composer.lock /var/www/html/
 RUN chown -R docker /var/www/html
 
-#global install of composer
-COPY --from=composer:latest /usr/bin/composer /usr/bin/composer
+# 安装 composer：直接取阿里云镜像的 phar，避免拉 composer:latest 镜像
+# （国内拉该镜像常卡在个别层，曾出现 849s 无进度的情况）
+RUN curl -fsSL --connect-timeout 10 --max-time 180 \
+        https://mirrors.aliyun.com/composer/composer.phar -o /usr/bin/composer \
+ && chmod +x /usr/bin/composer \
+ && composer --version
 
-# Get dependencies（先跳过 scripts，等源码就位后再统一执行）
+# Get dependencies（先跳过 scripts 与 autoload：此刻源码尚未 COPY 进来，
+# composer.json 的 classmap 引用了 database/，提前生成 autoload 会报
+# "Could not scan for classes inside database which does not appear to be a file nor a folder"）
+# Composer 走阿里云镜像，避免 packagist 在国内超时
 USER docker
-RUN COMPOSER_CACHE_DIR=/dev/null composer install --no-dev --no-scripts --working-dir=/var/www/html \
-      && rm -rf /var/www/html/vendor/*/*/.git
+RUN composer config -g repos.packagist composer https://mirrors.aliyun.com/composer/ \
+ && COMPOSER_CACHE_DIR=/dev/null composer install --no-dev --no-scripts --no-autoloader --working-dir=/var/www/html \
+ && rm -rf /var/www/html/vendor/*/*/.git
 USER root
 
 ############### APPLICATION SOURCE #########################

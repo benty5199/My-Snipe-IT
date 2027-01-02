@@ -448,7 +448,7 @@ return [
     'oauth_client_type_password_grant' => 'Password Grant Client',
     'oauth_associated_token_count' => 'Token Count',
     'oauth_mobile_client_heading' => 'Mobile App Login Client',
-    'oauth_mobile_client_warning' => 'The "Snipe-IT Mobile App" client is a public PKCE client used by the Snipe-IT mobile app to log in. Do not revoke or delete it, or all mobile app users will be unable to log in. If this client is missing or has been revoked, restore it with the button below.',
+    'oauth_mobile_client_warning' => 'The "Snipe-IT Mobile App" client is a public PKCE client used by the Snipe-IT mobile app to log in. Do not revoke or delete it, or all mobile app users will be unable to log in. If this client is missing or has been revoked, restore it with the button below. The "ID" of this client in the list below is the OAuth Client ID to enter on the mobile app login screen.',
     'oauth_mobile_client_redirect_label' => 'App redirect URI',
     'oauth_mobile_client_button' => 'Restore / Create Mobile App Client',
     'oauth_callback_url' => 'Your application authorization callback URL.',
