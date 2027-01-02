@@ -11,6 +11,14 @@ node_modules
 .vagrant
 .idea
 
+# 环境与密钥文件绝不进镜像：每套环境各自一份，镜像内统一用 docker/docker.env
+.env
+.env.*
+!.env.example
+
+# 部署脚本：只在宿主机执行，不进镜像
+deploy-init.sh
+
 # 以下仅开发/运维需要，构建镜像时排除，避免镜像臃肿与泄露
 .git
 .github
