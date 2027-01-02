@@ -13,6 +13,11 @@ RUN sed -i 's|http://archive.ubuntu.com/ubuntu|http://mirrors.aliyun.com/ubuntu|
             s|http://security.ubuntu.com/ubuntu|http://mirrors.aliyun.com/ubuntu|g' \
             /etc/apt/sources.list.d/ubuntu.sources /etc/apt/sources.list 2>/dev/null || true
 
+# 强制 apt 走 IPv4 并限制超时：容器内若 IPv6 不通，apt 会长时间静默等待
+# （表现为层卡在 apt-get update 不动、CPU 为 0），这里让它快速失败并重试 IPv4。
+RUN printf 'Acquire::ForceIPv4 "true";\nAcquire::http::Timeout "20";\nAcquire::https::Timeout "20";\nAcquire::Retries "3";\n' \
+            > /etc/apt/apt.conf.d/99-network
+
 RUN export DEBIAN_FRONTEND=noninteractive; \
     export DEBCONF_NONINTERACTIVE_SEEN=true; \
     echo 'tzdata tzdata/Areas select Etc' | debconf-set-selections; \
