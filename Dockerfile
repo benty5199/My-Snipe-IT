@@ -71,6 +71,23 @@ COPY docker/001-default-ssl.conf /etc/apache2/sites-available/001-default-ssl.co
 RUN a2enmod ssl
 RUN a2ensite 001-default-ssl.conf
 
+############## DEPENDENCIES via COMPOSER ###################
+# 先只拷依赖清单：这一层仅当 composer.json / composer.lock 变化时才失效。
+# 日常改业务代码不会让依赖层重跑，避免每次重建都重新下载 200MB+ 依赖。
+COPY composer.json composer.lock /var/www/html/
+RUN chown -R docker /var/www/html
+
+#global install of composer
+COPY --from=composer:latest /usr/bin/composer /usr/bin/composer
+
+# Get dependencies（先跳过 scripts，等源码就位后再统一执行）
+USER docker
+RUN COMPOSER_CACHE_DIR=/dev/null composer install --no-dev --no-scripts --working-dir=/var/www/html \
+      && rm -rf /var/www/html/vendor/*/*/.git
+USER root
+
+############### APPLICATION SOURCE #########################
+# 源码层放在依赖层之后：改动源码只会让本层及其后的层重跑
 COPY . /var/www/html
 
 RUN a2enmod rewrite
@@ -107,14 +124,11 @@ RUN \
       && chmod +x /var/www/html/artisan \
       && echo "Finished setting up application in /var/www/html"
 
-############## DEPENDENCIES via COMPOSER ###################
-
-#global install of composer
-COPY --from=composer:latest /usr/bin/composer /usr/bin/composer
-
-# Get dependencies
+############## 生成 autoload 并执行 composer scripts ##############
+# 此时源码与 .env 均已就位，dump-autoload 会触发 post-autoload-dump：
+# package:discover 与 livewire 资源发布。纯本地操作，无需联网。
 USER docker
-RUN COMPOSER_CACHE_DIR=/dev/null composer install --no-dev --working-dir=/var/www/html && rm -rf /var/www/html/vendor/*/*/.git
+RUN composer dump-autoload --no-dev --working-dir=/var/www/html
 USER root
 
 ############### APPLICATION INSTALL/INIT #################
