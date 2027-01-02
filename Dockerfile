@@ -5,12 +5,14 @@ LABEL maintainer="Brady Wetherington <bwetherington@grokability.com>"
 # - https://github.com/grokability/snipe-it/pull/9201
 # - https://docs.docker.com/develop/develop-images/dockerfile_best-practices/#apt-get
 
-# 国内网络优化：Ubuntu 官方源在国内极慢，先切到阿里云镜像再 apt
+# 国内网络优化：Ubuntu 官方源在国内极慢，先切到中科大镜像再 apt
+# 实测（2027-01，同一线路）：aliyun 90KB/s、清华 22KB/s、中科大 2.3MB/s、华为云 2.0MB/s
+# 因此这里用中科大；若所在网络表现不同，可换成 mirrors.huaweicloud.com/ubuntu
 # 注意必须用 http：基础镜像里还没有 ca-certificates（它本身就在下面要装的包里），
 # 用 https 会报 "Certificate verification failed ... issuer is unknown"，导致全部包索引拉不到。
 # 24.04 使用 deb822 格式的 ubuntu.sources，同时兼容旧式 sources.list。
-RUN sed -i 's|http://archive.ubuntu.com/ubuntu|http://mirrors.aliyun.com/ubuntu|g; \
-            s|http://security.ubuntu.com/ubuntu|http://mirrors.aliyun.com/ubuntu|g' \
+RUN sed -i 's|http://archive.ubuntu.com/ubuntu|http://mirrors.ustc.edu.cn/ubuntu|g; \
+            s|http://security.ubuntu.com/ubuntu|http://mirrors.ustc.edu.cn/ubuntu|g' \
             /etc/apt/sources.list.d/ubuntu.sources /etc/apt/sources.list 2>/dev/null || true
 
 # 强制 apt 走 IPv4 并限制超时：容器内若 IPv6 不通，apt 会长时间静默等待
@@ -18,7 +20,12 @@ RUN sed -i 's|http://archive.ubuntu.com/ubuntu|http://mirrors.aliyun.com/ubuntu|
 RUN printf 'Acquire::ForceIPv4 "true";\nAcquire::http::Timeout "20";\nAcquire::https::Timeout "20";\nAcquire::Retries "3";\n' \
             > /etc/apt/apt.conf.d/99-network
 
-RUN export DEBIAN_FRONTEND=noninteractive; \
+# apt 使用 BuildKit 缓存挂载：
+# deb 包与包索引放在构建缓存里，不进镜像层。层缓存失效需要重跑本层时，
+# 不必再从网络重新下载一遍（首次约 2~3 分钟，之后同一台机器上只需十几秒）。
+RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
+    --mount=type=cache,target=/var/lib/apt,sharing=locked \
+    export DEBIAN_FRONTEND=noninteractive; \
     export DEBCONF_NONINTERACTIVE_SEEN=true; \
     echo 'tzdata tzdata/Areas select Etc' | debconf-set-selections; \
     echo 'tzdata tzdata/Zones/Etc select UTC' | debconf-set-selections; \
@@ -57,7 +64,7 @@ php8.3-dev \
 ca-certificates \
 unzip \
 dnsutils \
-&& rm -rf /var/lib/apt/lists/* /tmp/* /var/tmp/*
+&& rm -rf /tmp/* /var/tmp/*
 
 
 # 已移除上游的 go-pear 安装步骤（原第 50-51 行，需从 github.com 下载 go-pear.phar）
@@ -109,7 +116,7 @@ RUN curl -fsSL --connect-timeout 10 --max-time 180 \
 # "Could not scan for classes inside database which does not appear to be a file nor a folder"）
 # Composer 走阿里云镜像，避免 packagist 在国内超时
 USER docker
-RUN composer config -g repos.packagist composer https://mirrors.aliyun.com/composer/ \
+RUN composer config -g repos.packagist composer https://mirrors.ustc.edu.cn/composer/ \
  && COMPOSER_CACHE_DIR=/dev/null composer install --no-dev --no-scripts --no-autoloader --working-dir=/var/www/html \
  && rm -rf /var/www/html/vendor/*/*/.git
 USER root
