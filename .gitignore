@@ -117,6 +117,10 @@ opencode.json
 /.vscode/
 # 远程部署/调试日志与上传包
 /storage/logs/remote/
+
+# 临时工作目录（验证、生成脚本的中间产物，不入库也不入镜像）
+/storage/tmp/
+/storage/tmp_*/
 *.tar.gz
 # Android 签名与构建中间产物（APK 安装包需随仓库分发，故不忽略，见 docs/安装部署指南.md 2.9）
 *.jks
